@@ -1,0 +1,563 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <h1 class="page-header__title">Check Serial Number</h1>
+      <!-- 'Sofia 0530' — always say which plant's history a scan will query. -->
+      <p class="page-header__subtitle">{{ subtitle() }}</p>
+    </div>
+  </header>
+
+  <!-- Unknown ?plant= code: block the query instead of silently searching the
+       default plant's database. -->
+  @if (blockedReason(); as reason) {
+  <section class="message message--warning" role="status">
+    {{ reason }}
+  </section>
+  }
+
+  <section class="card toolbar">
+    <label class="field">
+      <span class="field__label">Serial Number</span>
+      <input class="field__control" type="text" placeholder="Scan or enter a serial number" [(ngModel)]="serialNumber"
+        [disabled]="blockedReason() !== null" (keyup.enter)="search()" />
+    </label>
+    <!-- The two buttons are the two PAGE switches: Execute shows the Execute
+         page, Panel Info jumps to the Panel Info page (each button re-runs
+         its own query when already on that page). -->
+    <button class="button button--primary" type="button" (click)="onExecute()"
+      [disabled]="loading() || blockedReason() !== null">
+      {{ loading() ? 'Loading…' : 'History' }}
+    </button>
+    <button class="button" type="button" (click)="onPanelInfo()"
+      [disabled]="panelLoading() || blockedReason() !== null">
+      {{ panelLoading() ? 'Loading…' : 'Panel Info' }}
+    </button>
+  </section>
+
+  @if (error()) {
+  <section class="message message--error" role="alert">
+    <strong>Request failed:</strong> {{ error() }}
+  </section>
+  }
+
+  @if (panelError()) {
+  <section class="message message--error" role="alert">
+    <strong>Panel query failed:</strong> {{ panelError() }}
+  </section>
+  }
+
+  <!-- Execute page content (/serial) — hidden on the Panel Info page. -->
+  @if (!isPanelPage) {
+  @if (result(); as r) {
+  <section class="card info-card">
+    <div class="info-item"><span class="info-item__label">Serial Number</span><span>{{ serialNumber() }}</span></div>
+    <div class="info-item"><span class="info-item__label">Part Number</span><span>{{ r.partNumber }}</span></div>
+    <div class="info-item"><span class="info-item__label">Part Description</span><span>{{ r.partDesc }}</span></div>
+    <div class="info-item"><span class="info-item__label">Work Order</span><span>{{ r.workOrderNumber }}</span></div>
+    <div class="info-item"><span class="info-item__label">Quantity</span><span>{{ r.quantity }}</span></div>
+  </section>
+
+  @if (r.bookingRows.length) {
+  <section class="card table-card">
+    <h2 class="table-card__title">Booking History</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            @for (key of bookingKeys; track key) {
+            <!-- Display names (Date / State / Sequences / …) live in HEADER_LABELS. -->
+            <th>{{ tableHeaderLabel(key) }}</th>
+            }
+            <th>Repair</th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- Display rows, not r.bookingRows: BOOK_DATE / PROCESS_LAYER are
+               reformatted and BOOK_STATE becomes a state chip there. STATION_NUMBER
+               is requested but hidden — the Repair popup needs it. -->
+          @for (row of bookingDisplayRows(); track $index) {
+          <tr>
+            @for (cell of row.cells; track $index) {
+            <td>
+              @if (cell.status) {
+              <!-- State chip: colour lives in the dot, the word stays black. -->
+              <span class="measure-status" [attr.data-status]="cell.status">
+                <span class="measure-status__dot" aria-hidden="true"></span>{{ cell.text }}
+              </span>
+              } @else {
+              {{ cell.text }}
+              }
+            </td>
+            }
+            <td>
+              <div class="booking-actions">
+                @if (row.repairAllowed) {
+                <button class="button button--compact" type="button" (click)="openRepair(row)">
+                  Repair
+                </button>
+                }
+                <!-- Assign failure has no API wired yet — display-only for now. -->
+                <button class="button button--compact" type="button" title="Not implemented yet">
+                  Assign failure
+                </button>
+              </div>
+            </td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+  }
+
+  <!-- Failure Data: ONE ROW PER FAILURE NOTE, never aggregated — the same
+       workstep legitimately carries several notes with different test steps,
+       and telling those apart is the point of the table. The columns are
+       written out instead of looped over the key list because the last one
+       (Repair) has no API field at all: it is the View note button. -->
+  @if (failureSlipRows().length) {
+  <section class="card table-card">
+    <h2 class="table-card__title">Failure Data</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Sequence</th>
+            <th>Work step</th>
+            <th>Station</th>
+            <th>Component</th>
+            <th>Test step name</th>
+            <th>Failure note</th>
+            <th>Repair</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of failureSlipRows(); track $index) {
+          <tr>
+            <td>{{ row.bookDate }}</td>
+            <td>{{ row.sequence }}</td>
+            <td>{{ row.workstep }}</td>
+            <td>{{ row.station }}</td>
+            <td>{{ row.component }}</td>
+            <td>{{ row.testStepName }}</td>
+            <!-- 2-line excerpt only (see .failure-note__text); INFO in full
+                 is what the View note popup is for. The clamp lives on the
+                 inner span because a <td> must stay display: table-cell. -->
+            <td class="failure-note__cell">
+              <span class="failure-note__text">{{ row.info }}</span>
+            </td>
+            <td>
+              <button class="button button--compact" type="button" (click)="openFailureNote(row)">
+                View note
+              </button>
+            </td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+  }
+
+  @if (r.measureRows.length) {
+  <section class="card table-card">
+    <!-- Title row: heading left, live result count right — the same card
+         anatomy as Booking History / Failure Data. The count sits here (not
+         in the filter row) so the filter controls get the WHOLE width of the
+         table below. -->
+    <div class="table-card__head">
+      <h2 class="table-card__title">Measurements</h2>
+      @if (measureFilter().trim() || stationFilter().trim() || stateFilter() !== 'both') {
+      <span class="table-card__count">{{ filteredMeasureRows().length }} / {{ r.measureRows.length }} rows</span>
+      }
+    </div>
+    <!-- Prefix filter on MEASURE_NAME + state filter on MEASURE_FAIL_CODE.
+         Both narrow the same table and combine (AND). The row spans the full
+         table width and every field flexes to an equal share (see
+         table-card__filter in the stylesheet). -->
+    <div class="table-card__filter">
+      <label class="field">
+        <span class="field__label">Filter by station</span>
+        <select class="field__control" [ngModel]="stationFilter()" (ngModelChange)="stationFilter.set($event)">
+          <option value="">All stations</option>
+          @for (station of availableStations(); track station) {
+          <option [value]="station">{{ station }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="field">
+        <span class="field__label">Filter by MEASURE_NAME prefix</span>
+        <input class="field__control" type="text" placeholder="e.g. i_sc" [(ngModel)]="measureFilter" />
+      </label>
+      <label class="field">
+        <span class="field__label">Filter by State</span>
+        <select class="field__control" [ngModel]="stateFilter()" (ngModelChange)="onStateFilterChange($event)">
+          <option value="both">Both</option>
+          <option value="pass">Pass</option>
+          <option value="failed">Failed</option>
+        </select>
+      </label>
+    </div>
+    @if (filteredMeasureRows().length) {
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            @for (key of measureKeys; track key) {
+            <!-- Display names (State / Station / Sequences / …) live in HEADER_LABELS. -->
+            <th>{{ tableHeaderLabel(key) }}</th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of measureDisplayRows(); track $index) {
+          <tr>
+            @for (cell of row; track $index) {
+            <td>
+              @if (cell.status) {
+              <!-- State chip: colour lives in the dot, the word stays black. -->
+              <span class="measure-status" [attr.data-status]="cell.status">
+                <span class="measure-status__dot" aria-hidden="true"></span>{{ cell.text }}
+              </span>
+              } @else {
+              {{ cell.text }}
+              }
+            </td>
+            }
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    } @else {
+    <p class="table-card__empty">
+      @if (measureFilter().trim() && stateFilter() !== 'both') {
+      No rows with State "{{ stateFilter() === 'pass' ? 'Pass' : 'Failed' }}" have measure names starting with
+      "{{ measureFilter().trim() }}".
+      } @else if (measureFilter().trim()) {
+      No measure names start with "{{ measureFilter().trim() }}".
+      } @else if (stationFilter().trim() && stateFilter() !== 'both') {
+      No rows with State "{{ stateFilter() === 'pass' ? 'Pass' : 'Failed' }}" at stations matching
+      "{{ stationFilter().trim() }}".
+      } @else if (stationFilter().trim()) {
+      No stations match "{{ stationFilter().trim() }}".
+      } @else {
+      No rows with State "{{ stateFilter() === 'pass' ? 'Pass' : 'Failed' }}".
+      }
+    </p>
+    }
+  </section>
+  }
+  }
+
+  <!-- View note popup: the row's own six values plus INFO in full. Rendered
+       only while a note is open; the backdrop, the X, Close and Esc all shut
+       it (Esc is wired in the component's host listeners). -->
+  @if (activeSlip(); as slip) {
+  <div class="modal-backdrop" (click)="closeFailureNote()">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="failure-note-title"
+      (click)="$event.stopPropagation()">
+      <header class="modal__head">
+        <div>
+          <h2 class="modal__title" id="failure-note-title">Failure note details</h2>
+        </div>
+        <button class="modal__close" type="button" aria-label="Close" (click)="closeFailureNote()">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M3 3L13 13M13 3L3 13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          </svg>
+        </button>
+      </header>
+
+      <!-- Same six fields as the row, laid out like the API's detail sheet. -->
+      <dl class="modal__grid">
+        <div class="modal__cell">
+          <dt>Date</dt>
+          <dd>{{ slip.bookDate }}</dd>
+        </div>
+        <div class="modal__cell">
+          <dt>Sequence</dt>
+          <dd>{{ slip.sequence }}</dd>
+        </div>
+        <div class="modal__cell">
+          <dt>Work step</dt>
+          <dd>{{ slip.workstep }}</dd>
+        </div>
+        <div class="modal__cell">
+          <dt>Station</dt>
+          <dd>{{ slip.station }}</dd>
+        </div>
+        <div class="modal__cell">
+          <dt>Component</dt>
+          <dd>{{ slip.component }}</dd>
+        </div>
+        <div class="modal__cell">
+          <dt>Test step name</dt>
+          <dd>{{ slip.testStepName }}</dd>
+        </div>
+      </dl>
+
+      <h3 class="modal__section">Failure note</h3>
+      <!-- <pre> on purpose: INFO's own line breaks are part of the text. -->
+      <pre class="modal__note">{{ slip.info }}</pre>
+
+      <footer class="modal__foot">
+        <button class="button button--primary" type="button" (click)="closeFailureNote()">Close</button>
+      </footer>
+    </div>
+  </div>
+  }
+  }
+
+  <!-- Panel Info page content (/serial/panel): one aggregated row per
+       sub-PCB — "which PCB failed" at a glance, instead of scanning every
+       serial by hand. Its OWN page — the Panel Info button jumps here instead
+       of appending this card under the Execute tables. -->
+  @if (isPanelPage) {
+  @if (panelLoading()) {
+  <section class="card table-card">
+    <h2 class="table-card__title">Panel Info</h2>
+    <p class="panel-meta">Loading panel members and per-PCB history…</p>
+  </section>
+  }
+
+  @if (panelResult(); as p) {
+  <section class="card table-card">
+    <div class="table-card__head">
+      <h2 class="table-card__title">Panel Info</h2>
+      <span class="table-card__count">{{ p.rows.length }} PCBs</span>
+    </div>
+    <p class="panel-meta">
+      Panel <strong>{{ p.panelRef }}</strong>
+      @if (p.scannedMemberOf) {
+      — scanned serial is a member of this panel
+      }
+      · Part {{ p.partNumber }} {{ p.partDesc }} · Work order {{ p.workOrderNumber }} · Qty {{ p.quantity }}
+    </p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Position</th>
+            <th>Serial Number</th>
+            <th>{{ tableHeaderLabel('BOOK_STATE') }}</th>
+            <th>{{ tableHeaderLabel('PROCESS_LAYER') }}</th>
+            <th>{{ tableHeaderLabel('STATION_NUMBER') }}</th>
+            <th>{{ tableHeaderLabel('WORKSTEP_DESC') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of p.rows; track row.serialNumber) {
+          <tr>
+            <td>{{row.serialNumberPos}}</td>
+            <td>
+              @if (row.detail) {
+              <button class="serial-link" type="button" (click)="openPanelDetails(row)"
+                [attr.aria-label]="'View next production steps for ' + row.serialNumber">
+                {{ row.serialNumber }}
+              </button>
+              } @else {
+              <!-- No Station / history error: keep the serial readable, but do
+                   not promise details this row cannot provide. The tooltip
+                   explains why the value is not a link. -->
+              <span class="serial-link--muted"
+                [attr.title]="row.station === '—' ? 'No station available for this serial' : 'Details unavailable for this serial'">
+                {{ row.serialNumber }}
+              </span>
+              }
+            </td>
+            <td>
+              @if (row.error) {
+              <!-- Query failed for this PCB: red dot, the error text below
+                     still tells the operator what happened. -->
+              <span class="measure-status measure-status--error">
+                <span class="measure-status__dot" aria-hidden="true"></span>{{ row.state.text }}
+              </span>
+              } @else if (row.state.status) {
+              <!-- State chip: colour lives in the dot, the word stays black. -->
+              <span class="measure-status" [attr.data-status]="row.state.status">
+                <span class="measure-status__dot" aria-hidden="true"></span>{{ row.state.text }}
+              </span>
+              } @else {
+              {{ row.state.text }}
+              }
+            </td>
+            <td>{{ row.layer }}</td>
+            <td>{{ row.station }}</td>
+            <td>{{ row.workstep }}</td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+  }
+
+  <!-- Serial Number detail popup: trGetNextProductionStep rows cached during
+       Panel Info loading. Rendered only while a serial is open; backdrop, X,
+       Close and Esc all dismiss it (Esc is wired in the component host). -->
+  @if (activePanelRow(); as row) {
+  <div class="modal-backdrop" (click)="closePanelDetails()">
+    <div class="modal modal--wide" role="dialog" aria-modal="true" aria-labelledby="panel-step-title"
+      (click)="$event.stopPropagation()">
+      <header class="modal__head">
+        <div>
+          <h2 class="modal__title" id="panel-step-title">Next production step details</h2>
+          <p class="modal__subtitle">Serial {{ row.serialNumber }} · Station {{ row.station }}</p>
+        </div>
+        <button class="modal__close" type="button" aria-label="Close" (click)="closePanelDetails()">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M3 3L13 13M13 3L3 13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          </svg>
+        </button>
+      </header>
+
+      @if (row.detail; as detail) {
+      @if (detail.error) {
+      <section class="message message--error" role="alert">
+        <strong>Request warning:</strong> {{ detail.error }}
+      </section>
+      }
+
+      @if (detail.rows.length) {
+      <div class="modal__table-wrap">
+        <table class="modal__table">
+          <thead>
+            <tr>
+              @for (key of productionStepKeys; track key) {
+              <th>{{ productionStepHeaderLabel(key) }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (detailRow of detail.rows; track $index) {
+            <tr>
+              @for (key of productionStepKeys; track key) {
+              <td>{{ productionStepCell(detailRow, key) }}</td>
+              }
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      } @else {
+      <p class="modal__empty">No production step details returned.</p>
+      }
+      }
+
+      <footer class="modal__foot">
+        <button class="button button--primary" type="button" (click)="closePanelDetails()">Close</button>
+      </footer>
+    </div>
+  </div>
+  }
+  }
+
+  <!-- Repair popup: upper half = narrow serial history, lower half = plant's
+       repair station cards. Station selection is local only for now. -->
+  @if (repairOpen()) {
+  <div class="modal-backdrop" (click)="closeRepair()">
+    <div class="modal modal--repair" role="dialog" aria-modal="true" aria-labelledby="repair-title"
+      (click)="$event.stopPropagation()">
+      <header class="modal__head">
+        <div>
+          <p class="modal__eyebrow">Repair</p>
+          <h2 class="modal__title" id="repair-title">Select Repair station</h2>
+          <p class="modal__subtitle">Select the machine that will book this work step.</p>
+        </div>
+        <button class="modal__close" type="button" aria-label="Close" (click)="closeRepair()">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M3 3L13 13M13 3L3 13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          </svg>
+        </button>
+      </header>
+
+      <!-- @if (repairContext(); as ctx) {
+      <p class="repair-context">
+        Serial <strong>{{ ctx.serialNumber }}</strong>
+        · Station <strong>{{ ctx.stationNumber }}</strong>
+        @if (ctx.stationLabel) {
+        ({{ ctx.stationLabel }})
+        }
+        · Work step <strong>{{ ctx.workstepNumber }}</strong>
+        @if (ctx.workstepLabel) {
+        ({{ ctx.workstepLabel }})
+        }
+      </p>
+      } -->
+
+      @if (repairLoading()) {
+      <p class="modal__empty">Loading serial history…</p>
+      }
+
+      @if (repairError()) {
+      <section class="message message--error" role="alert">
+        <strong>Request failed:</strong> {{ repairError() }}
+      </section>
+      }
+
+      @if (repairResult(); as history) {
+      <!-- @if (history.workOrderNumber || history.partNumber) {
+      <p class="repair-meta">
+        @if (history.workOrderNumber) {
+        Work order <strong>{{ history.workOrderNumber }}</strong>
+        }
+        @if (history.partNumber) {
+        · Part <strong>{{ history.partNumber }}</strong> {{ history.partDesc }}
+        }
+        @if (history.quantity) {
+        · Qty {{ history.quantity }}
+        }
+      </p>
+      } -->
+
+      @if (history.rows.length) {
+      <div class="modal__table-wrap">
+        <table class="modal__table repair-history-table">
+          <thead>
+            <tr>
+              @for (key of repairHistoryKeys; track key) {
+              <th>{{ repairHeaderLabel(key) }}</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (historyRow of history.rows; track $index) {
+            <tr>
+              @for (key of repairHistoryKeys; track key) {
+              <td>{{ repairCell(historyRow, key) }}</td>
+              }
+            </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      } @else {
+      <p class="modal__empty">No failed history row matches this work step and station.</p>
+      }
+      }
+
+      <h3 class="modal__section">Repair stations</h3>
+      @if (repairStations().length) {
+      <div class="repair-station-grid">
+        @for (station of repairStations(); track station.number) {
+        <button class="repair-station-card"
+          [class.repair-station-card--selected]="selectedRepairStation()?.number === station.number"
+          type="button" (click)="selectRepairStation(station)">
+          <strong>{{ station.label }}</strong>
+          <span>{{ station.number }}</span>
+        </button>
+        }
+      </div>
+      } @else {
+      <p class="modal__empty">No repair stations are configured for this plant.</p>
+      }
+
+      <footer class="modal__foot">
+        <button class="button button--primary" type="button" (click)="closeRepair()">Close</button>
+      </footer>
+    </div>
+  </div>
+  }
+</div>

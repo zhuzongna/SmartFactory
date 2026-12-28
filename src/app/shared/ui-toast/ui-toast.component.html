@@ -1,0 +1,28 @@
+<div class="toast-container" aria-live="polite" aria-atomic="true">
+  @for (toast of toastService.toasts(); track toast.id) {
+    <div class="toast" [class]="'toast toast--' + toast.type" role="status">
+      <span class="toast__icon" aria-hidden="true">
+        @switch (toast.type) {
+          @case ('success') { ✓ }
+          @case ('error') { ! }
+          @case ('warning') { ! }
+          @default { i }
+        }
+      </span>
+      <div class="toast__body">
+        <div class="toast__title">{{ toast.title }}</div>
+        @if (toast.detail) {
+          <div class="toast__detail">{{ toast.detail }}</div>
+        }
+      </div>
+      <button
+        type="button"
+        class="toast__close"
+        aria-label="Dismiss notification"
+        (click)="toastService.dismiss(toast.id)"
+      >
+        ×
+      </button>
+    </div>
+  }
+</div>

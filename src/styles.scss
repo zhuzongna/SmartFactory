@@ -1,0 +1,482 @@
+/* =========================================================
+   Festo MES design system (blue-first).
+   Single source of truth for color, typography, spacing,
+   radius, shadow, form controls and status messages.
+   No external UI framework: plain CSS custom properties.
+   ========================================================= */
+:root {
+  /* Brand blue (Festo palette) */
+  --color-primary: #0091dc;
+  --color-primary-hover: #007bbb;
+  --color-primary-active: #00669a;
+  --color-primary-subtle: #f2fafd;
+  --color-primary-soft: #c2e5f7;
+  --color-primary-border: #91d0f0;
+
+  /* Shell / chrome. The bar is light (#ececec), so its text must be DARK:
+     #0091dc on #ececec is only 2.92:1 — below even the large-text AA threshold.
+     These were originally pale colours for a dark-blue bar. */
+  --color-shell: #ececec;
+  --color-shell-hover: #005079;
+  /* Strong text, not near-black: #0f172a made the app name the darkest thing
+     on the page and pulled focus from the 26px page title. */
+  --color-shell-text: #1e293b;
+  --color-shell-muted: #475569;
+
+  /* Neutral surfaces (slate) */
+  --color-bg: #f8fafc;
+  --color-surface: #ffffff;
+  --color-surface-hover: #0091DC;
+  --color-border: #e2e8f0;
+  --color-border-strong: #cbd5e1;
+  /* Text tokens — Festo type sheet ("Colour: Black / white"): body text is
+     pure black. The muted/strong tiers are typographically eliminated (same
+     treatment the KPI card got); hierarchy now runs on size and weight only.
+     Colour is reserved for STATE (selection, 50/90 status) and brand
+     BACKGROUNDS (primary buttons, focus rings). */
+  --color-text: #000000;
+  --color-text-strong: #000000;
+  --color-text-muted: #000000;
+  --color-text-disabled: #94a3b8;
+
+  /* Status colors */
+  --color-success: #059669;
+  --color-success-bg: #ecfdf5;
+  --color-success-border: #a7f3d0;
+  --color-warning: #F08C00;
+  --color-warning-bg: #fffbeb;
+  --color-warning-border: #fde68a;
+  --color-danger: #dc2626;
+  --color-danger-bg: #fef2f2;
+  --color-danger-border: #fecaca;
+  /* Scrap (BOOK_STATE 2): terminal and bad like fail, but the five booking
+     states need five DISTINCT dots — violet keeps scrap from reading as
+     fail red at a glance. */
+  --color-scrap: #7c3aed;
+  --color-info: #007bbb;
+  --color-info-bg: #f2fafd;
+  --color-info-border: #c2e5f7;
+
+  /* Layout */
+  /* Pages that need to fill the viewport (KPI Dashboard board) compute against
+     this instead of hard-coding "20px padding" and silently breaking when it
+     changes. The shell has no top bar, so the viewport height is all chrome. */
+  --content-padding: 1.25rem;
+
+  /* Radius */
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+
+  /* Shadow */
+  --shadow-card: 0 1px 2px rgba(18, 18, 23, 0.05);
+  --shadow-overlay: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+
+  /* Typography. Meta Plus LF is the Festo Brand Portal font (Regular/Bold).
+     Self-host via @font-face once the licensed woff2 files are in
+     src/assets/fonts/; until then the declared name only wins where the OS
+     has it installed and the fallbacks render instead. */
+  --font-sans: "Meta Plus LF", "Festo Sans", Inter, "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  --font-size-body: 0.875rem;
+  --font-size-label: 0.75rem;
+  --font-size-caption: 0.75rem;
+  --font-size-title-md: 1rem;
+  --font-size-title-lg: 1.625rem;
+  --font-size-kpi: 2.5rem;
+  --line-height-body: 1.5;
+  --line-height-tight: 1.2;
+
+  /* Motion */
+  --transition-fast: 0.2s ease;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  color: var(--color-text);
+  background: var(--color-bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- Layout & cards ---------- */
+
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+}
+
+.page {
+  max-width: 80rem;
+  margin: 0 auto;
+
+  /* Dashboard pages (the KPI Dashboard) opt out of the readable-width
+     cap so the card grids fill the content area instead of leaving wide empty
+     bands on large monitors. Form pages keep the 80rem cap — a text input
+     stretched to 2500px is harder to read, not easier. */
+  &--wide {
+    max-width: none;
+  }
+}
+
+.page-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.page-header__title {
+  margin: 0;
+  font-size: var(--font-size-title-lg);
+  font-weight: 700;
+  line-height: var(--line-height-tight);
+  color: var(--color-text-strong);
+}
+
+.page-header__subtitle {
+  margin: 0.375rem 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-body);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+.toolbar__updated {
+  /* Pushed to the far edge: on a full-width page the controls all sit on the
+     left and the timestamp would otherwise float mid-bar. */
+  margin-left: auto;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+}
+
+/* ---------- Form controls ---------- */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.field__label {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-label);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.field__control {
+  height: 2.25rem;
+  padding: 0 1rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--font-size-body);
+  outline: none;
+  box-shadow: var(--shadow-card);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast),
+    background var(--transition-fast);
+}
+
+.field__control:hover {
+  border-color: var(--color-text-disabled);
+}
+
+.field__control:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary);
+}
+
+.field__control::placeholder {
+  /* Deliberately NOT --color-text-muted (now black): a black placeholder
+     reads as an already-filled value. Placeholders keep the disabled grey. */
+  color: var(--color-text-disabled);
+}
+
+.field__control:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  background: var(--color-surface-hover);
+}
+
+.field__control--invalid,
+.field__control.ng-invalid.ng-touched {
+  border-color: var(--color-danger);
+}
+
+textarea.field__control {
+  height: auto;
+  min-height: 6rem;
+  padding: 0.5rem 1rem;
+  resize: vertical;
+}
+
+.field__hint {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+}
+
+.field__error {
+  color: var(--color-danger);
+  font-size: var(--font-size-caption);
+}
+
+/* ---------- Buttons ---------- */
+
+.button {
+  height: 2.25rem;
+  padding: 0 1rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--font-size-body);
+  font-weight: 700;
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.button:hover {
+  background: var(--color-surface-hover);
+  border-color: var(--color-text-disabled);
+}
+
+.button--primary {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #fff;
+}
+
+.button--primary:hover {
+  background: var(--color-primary-hover);
+  border-color: var(--color-primary-hover);
+}
+
+.button--primary:active {
+  background: var(--color-primary-active);
+  border-color: var(--color-primary-active);
+}
+
+.button:focus-visible {
+  outline: 1px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* ---------- Inline status messages ---------- */
+
+.message {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  margin-bottom: 1rem;
+  font-size: var(--font-size-body);
+}
+
+.message--error {
+  background: var(--color-danger-bg);
+  border-color: var(--color-danger-border);
+  color: var(--color-danger);
+}
+
+.message--success {
+  background: var(--color-success-bg);
+  border-color: var(--color-success-border);
+  color: var(--color-success);
+}
+
+.message--warning {
+  background: var(--color-warning-bg);
+  border-color: var(--color-warning-border);
+  color: var(--color-warning);
+}
+
+.message--info {
+  background: var(--color-info-bg);
+  border-color: var(--color-info-border);
+  color: var(--color-info);
+}
+
+/* ---------- Tables ---------- */
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-body);
+}
+
+th,
+td {
+  border: 1px solid var(--color-border);
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  white-space: nowrap;
+}
+
+th {
+  background: var(--color-surface-hover);
+  color: var(--color-text-muted);
+  font-weight: 700;
+  font-size: var(--font-size-label);
+  /* Festo type sheet: no block capitals. Headers show the mixed-case
+     spelling maintained in the components ('State', 'Diagnosis station'),
+     so the old text-transform: uppercase and its 0.03em display tracking
+     are gone (tracking was sized for caps and looks loose on lowercase). */
+}
+
+/* ---------- Toast (top-right status notifications) ---------- */
+
+.toast-container {
+  position: fixed;
+  top: 4.5rem;
+  right: 1.25rem;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: 22rem;
+  max-width: calc(100vw - 2.5rem);
+  pointer-events: none;
+}
+
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.875rem 1rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-info);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-overlay);
+  animation: toast-in 0.2s ease-out;
+}
+
+.toast--success {
+  border-left-color: var(--color-success);
+}
+
+.toast--error {
+  border-left-color: var(--color-danger);
+}
+
+.toast--warning {
+  border-left-color: var(--color-warning);
+}
+
+.toast--info {
+  border-left-color: var(--color-info);
+}
+
+.toast__icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: 0 0 1.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #fff;
+  margin-top: 0.1rem;
+}
+
+.toast--success .toast__icon {
+  background: var(--color-success);
+}
+
+.toast--error .toast__icon {
+  background: var(--color-danger);
+}
+
+.toast--warning .toast__icon {
+  background: var(--color-warning);
+}
+
+.toast--info .toast__icon {
+  background: var(--color-info);
+}
+
+.toast__body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.toast__title {
+  font-size: var(--font-size-body);
+  font-weight: 700;
+  color: var(--color-text-strong);
+}
+
+.toast__detail {
+  margin-top: 0.125rem;
+  font-size: var(--font-size-caption);
+  color: var(--color-text-muted);
+  word-break: break-word;
+}
+
+.toast__close {
+  background: none;
+  border: none;
+  color: var(--color-text-muted);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+
+.toast__close:hover {
+  color: var(--color-text);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+

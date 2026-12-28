@@ -1,0 +1,40 @@
+{
+  "/mes-test": {
+    "target": "http://scnt2838:9090",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "info",
+    "pathRewrite": {
+      "^/mes-test": "/mes"
+    }
+  },
+  "/mes-sofia": {
+    "target": "http://sdet3014:9090",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "info",
+    "pathRewrite": {
+      "^/mes-sofia": "/mes"
+    }
+  },
+  "/mes-german": {
+    "target": "http://sdet3014:9090",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "info",
+    "pathRewrite": {
+      "^/mes-german": "/mes"
+    }
+  },
+  "/mes": {
+    "target": "http://scnt2845:9090",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "info"
+  },
+   "/api": {
+    "target": "https://localhost:7036",
+    "secure": false,
+    "changeOrigin": true
+  }
+}

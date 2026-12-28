@@ -1,0 +1,54 @@
+<div class="page">
+  <header class="page-header">
+    <h1 class="page-header__title">Activate Work Order</h1>
+  </header>
+
+  <section class="card form-card">
+    <label class="field">
+      <span class="field__label">Station</span>
+      <select class="field__control" [(ngModel)]="stationKey">
+        @for (key of stationKeys(); track key) {
+        <option [value]="key">{{ key }}</option>
+        }
+      </select>
+    </label>
+
+    <label class="field">
+      <span class="field__label">Work Order Number</span>
+      <input class="field__control" type="text" placeholder="Scan or enter a work order number" [(ngModel)]="workOrder"
+        (keyup.enter)="activate()" />
+    </label>
+
+    <fieldset class="field field--layer">
+      <legend class="field__label">Process Layer</legend>
+      <label class="radio">
+        <input type="radio" name="processLayer" [value]="0" [(ngModel)]="processLayer" />
+        <span>0 - Side K (component side)</span>
+      </label>
+      <label class="radio">
+        <input type="radio" name="processLayer" [value]="1" [(ngModel)]="processLayer" />
+        <span>1 - Side L (solder side)</span>
+      </label>
+      <label class="radio">
+        <input type="radio" name="processLayer" [value]="2" [(ngModel)]="processLayer" />
+        <span>2 - Position independent</span>
+      </label>
+    </fieldset>
+
+    <button class="button button--primary" type="button" (click)="activate()" [disabled]="loading()">
+      {{ loading() ? 'Activating…' : 'Activate Work Order' }}
+    </button>
+  </section>
+
+  @if (error()) {
+  <section class="message message--error" role="alert">
+    <strong>Request failed:</strong> {{ error() }}
+  </section>
+  }
+
+  @if (message()) {
+  <section class="message message--success" role="status">
+    {{ message() }}
+  </section>
+  }
+</div>

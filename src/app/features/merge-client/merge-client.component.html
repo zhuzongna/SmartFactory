@@ -1,0 +1,131 @@
+<!-- Merge Client (TEST iTAC only). Scan the work order first: its BOM decides
+     how many Scan PCB fields appear (in-house parts, ATTRIBUTE_1 = 1).
+     Enter in a field jumps to the next; Enter on the last field executes. -->
+<div class="page">
+  <header class="page-header">
+    <h1 class="page-header__title">Merge Client</h1>
+  </header>
+
+  <form class="card form-card" (submit)="onSubmit($event)">
+    <label class="field">
+      <span class="field__label">Scan Work Order</span>
+      <input
+        #workOrderInput
+        name="workOrder"
+        class="field__control"
+        type="text"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="Scan work order"
+        [(ngModel)]="workOrder"
+        [disabled]="loading() || resolving()"
+        (keydown.enter)="onWorkOrderEnter($event, productLabelInput)"
+      />
+    </label>
+
+    <label class="field">
+      <span class="field__label">Scan Product Label</span>
+      <input
+        #productLabelInput
+        name="productLabel"
+        class="field__control"
+        type="text"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="Scan product label"
+        [(ngModel)]="productLabel"
+        [disabled]="loading() || resolving()"
+        (keydown.enter)="onProductLabelEnter($event, productLabelInput)"
+      />
+    </label>
+
+    @if (resolving()) {
+    <p class="field__hint">Reading work order BOM…</p>
+    }
+
+    @if (resolveError()) {
+    <p class="field__hint field__hint--error" role="alert">{{ resolveError() }}</p>
+    }
+
+    @for (pcb of pcbSerials(); track pcbTrack($index); let i = $index) {
+    <label class="field">
+      <span class="field__label">Scan PCB {{ i + 1 }}</span>
+      <input
+        #pcbInput
+        [name]="'pcb' + i"
+        class="field__control"
+        type="text"
+        autocomplete="off"
+        spellcheck="false"
+        [placeholder]="'Scan PCB ' + (i + 1)"
+        [ngModel]="pcb"
+        (ngModelChange)="onPcbValueChange($event, i)"
+        [disabled]="loading() || resolving()"
+        (keydown.enter)="onPcbEnter($event, pcbInput, i)"
+      />
+    </label>
+    }
+
+    <div class="form-card__actions">
+      <button class="button button--primary" type="submit" [disabled]="!canExecute()">
+        {{ loading() ? 'Processing…' : 'Execute' }}
+      </button>
+    </div>
+  </form>
+
+  @if (error()) {
+  <section class="message message--error" role="alert">
+    <strong>Request failed:</strong> {{ error() }}
+  </section>
+  }
+
+  @if (result(); as run) {
+  <section class="card result-card">
+    <h2 class="result-card__title">Merge result</h2>
+
+    @if (run.success) {
+    <p class="message message--success">All steps completed successfully.</p>
+    } @else {
+    <p class="message message--error">
+      Stopped at step {{ run.failedStep }} — the remaining steps were not executed.
+    </p>
+    }
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Step</th>
+            <th>Operation</th>
+            <th>Detail</th>
+            <th>Return value</th>
+            <th>Status</th>
+            <th>Error text</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (step of run.steps; track step.index) {
+          <tr [class.result-card__failed-row]="!step.success && !step.retry">
+            <td>{{ step.index }}</td>
+            <td>{{ step.action }}</td>
+            <td>{{ step.description }} — {{ step.subject }}</td>
+            <td>{{ step.returnValue }}</td>
+            <td>
+              <span
+                class="result-card__status"
+                [class.result-card__status--ok]="step.success"
+                [class.result-card__status--fail]="!step.success && !step.retry"
+                [class.result-card__status--retry]="step.retry"
+              >
+                {{ step.retry ? 'Retry' : (step.success ? 'Success' : 'Failed') }}
+              </span>
+            </td>
+            <td>{{ step.errorText || '—' }}</td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+  }
+</div>

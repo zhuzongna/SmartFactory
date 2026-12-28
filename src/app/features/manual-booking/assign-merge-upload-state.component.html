@@ -1,0 +1,212 @@
+<!-- trAssignSerialNumberMergeAndUploadState — write-like merge action on the TEST iTAC. -->
+
+<section class="card form-card">
+  <label class="field">
+    <span class="field__label">Station number</span>
+    <input class="field__control" type="text" placeholder="e.g. 048001600001" [(ngModel)]="stationNumber"
+      [disabled]="loading()" />
+  </label>
+
+  <div class="choice-group">
+    <span class="field__label">Process layer</span>
+    <div class="segmented" role="group" aria-label="Process layer">
+      @for (option of processLayers; track option.value) {
+      <button class="segmented__option" [class.segmented__option--active]="processLayer() === option.value"
+        type="button" [disabled]="loading()" (click)="processLayer.set(option.value)">
+        {{ option.label }}
+      </button>
+      }
+    </div>
+  </div>
+
+  <div class="choice-group">
+    <span class="field__label">Select panel</span>
+    <div class="segmented" role="group" aria-label="Select panel">
+      @for (option of panelModes; track option.value) {
+      <button class="segmented__option" [class.segmented__option--active]="multiplePanel() === option.value"
+        type="button" [disabled]="loading()" (click)="multiplePanel.set(option.value)">
+        {{ option.label }}
+      </button>
+      }
+    </div>
+  </div>
+
+  <label class="field">
+    <span class="field__label">Serial numberRef</span>
+    <input class="field__control" type="text" placeholder="e.g. HLV48GYMBXZ" [(ngModel)]="serialNumberRef"
+      [disabled]="loading()" />
+  </label>
+
+  <!-- Dynamic serialNumberArray: one SerialNumberData object per row. -->
+  <div class="array-card">
+    <div class="array-card__head">
+      <span class="field__label">Serial number array</span>
+      <button class="button button--compact" type="button" [disabled]="loading()" (click)="addRow()">
+        Add row
+      </button>
+    </div>
+
+    <div class="table-wrap">
+      <table class="array-table">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Serial number</th>
+            <th>Position</th>
+            <th>Old serial</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of serialRows(); track $index) {
+          <tr>
+            <td>{{ $index + 1 }}</td>
+            <td>
+              <input class="field__control field__control--table" type="text" placeholder="e.g. HLV48GYMBXZ"
+                [ngModel]="row.serialNumber" (ngModelChange)="updateText($index, 'serialNumber', $event)"
+                [disabled]="loading()" />
+            </td>
+            <td>
+              <input class="field__control field__control--table" type="number" min="1" step="1"
+                [ngModel]="row.serialNumberPos" (ngModelChange)="updatePosition($index, $event)"
+                [disabled]="loading()" />
+            </td>
+            <td>
+              <input class="field__control field__control--table" type="text" placeholder="optional"
+                [ngModel]="row.serialNumberOld ?? ''" (ngModelChange)="updateText($index, 'serialNumberOld', $event)"
+                [disabled]="loading()" />
+            </td>
+            <td>
+              <button class="button button--compact button--danger" type="button"
+                [disabled]="loading() || serialRows().length === 1" (click)="removeRow($index)">
+                Remove
+              </button>
+            </td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <label class="field">
+    <span class="field__label">Serial numberSlave</span>
+    <input class="field__control" type="text" placeholder="e.g. HLV48GYMBXZ" [(ngModel)]="serialNumberSlave"
+      [disabled]="loading()" />
+  </label>
+
+  <div class="form-card__actions">
+    <button class="button button--primary" type="button" [disabled]="!canSubmit()" (click)="openConfirm()">
+      Execute
+    </button>
+  </div>
+</section>
+
+@if (error()) {
+<section class="message message--error" role="alert">
+  <strong>Request failed:</strong> {{ error() }}
+</section>
+}
+
+@if (results().length) {
+<section class="card table-card">
+  <h2 class="table-card__title">Results</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Serial numberRef</th>
+          <th>Serial numberSlave</th>
+          <th>Process layer</th>
+          <th>Select panel</th>
+          <th>Return value</th>
+          <th>Result</th>
+          <th>Request payload</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (outcome of results(); track $index) {
+        <tr>
+          <td>{{ outcome.request.serialNumberRef }}</td>
+          <td>{{ outcome.request.serialNumberSlave }}</td>
+          <td>{{ outcome.request.processLayerLabel }} ({{ outcome.request.processLayer }})</td>
+          <td>{{ outcome.request.multiplePanelLabel }} ({{ outcome.request.multiplePanel }})</td>
+          <td>{{ outcome.returnValue }}</td>
+          <td>{{ outcome.text }}</td>
+          <td>
+            <details class="audit">
+              <summary>View payload</summary>
+              <pre>{{ outcome.request | json }}</pre>
+            </details>
+          </td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+}
+
+<!-- Confirmation: the default values are hidden on the form, so surface them
+     here before anything is sent to the TEST system. -->
+@if (confirmOpen()) {
+<div class="modal-backdrop" (click)="closeConfirm()">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="merge-confirm-title"
+    (click)="$event.stopPropagation()">
+    <header class="modal__head">
+      <h2 class="modal__title" id="merge-confirm-title">Confirm merge request</h2>
+    </header>
+
+    <p class="modal__lead">
+      This will call trAssignSerialNumberMergeAndUploadState on the TEST system with the values below.
+    </p>
+
+    <dl class="modal__grid">
+      <div class="modal__cell">
+        <dt>Station number</dt>
+        <dd>{{ payloadPreview().stationNumber }}</dd>
+      </div>
+      <div class="modal__cell">
+        <dt>Process layer</dt>
+        <dd>{{ payloadPreview().processLayerLabel }}
+          <span class="modal__code">({{ payloadPreview().processLayer }})</span>
+        </dd>
+      </div>
+      <div class="modal__cell">
+        <dt>Select panel</dt>
+        <dd>{{ payloadPreview().multiplePanelLabel }}
+          <span class="modal__code">({{ payloadPreview().multiplePanel }})</span>
+        </dd>
+      </div>
+      <div class="modal__cell">
+        <dt>Serial numberRef</dt>
+        <dd>{{ payloadPreview().serialNumberRef }}</dd>
+      </div>
+      <div class="modal__cell">
+        <dt>Serial numberSlave</dt>
+        <dd>{{ payloadPreview().serialNumberSlave }}</dd>
+      </div>
+      <div class="modal__cell">
+        <dt>Default parameters</dt>
+        <dd>
+          serialNumberRefPos {{ payloadPreview().serialNumberRefPos }},
+          doUploadState {{ payloadPreview().doUploadState }},
+          serialNumberState {{ payloadPreview().serialNumberState }}
+        </dd>
+      </div>
+      <div class="modal__cell">
+        <dt>Array rows</dt>
+        <dd>{{ payloadPreview().serialNumberArray.length }}</dd>
+      </div>
+    </dl>
+
+    <h3 class="modal__section">Request payload</h3>
+    <pre class="modal__serials">{{ payloadPreview() | json }}</pre>
+
+    <footer class="modal__foot">
+      <button class="button" type="button" (click)="closeConfirm()">Cancel</button>
+      <button class="button button--primary" type="button" (click)="execute()">Confirm &amp; execute</button>
+    </footer>
+  </div>
+</div>
+}

@@ -1,0 +1,88 @@
+/* Merge Client — TEST-only MPA merge form + per-step result table.
+   Shared form/button/table primitives come from styles.scss; only the
+   vertical form stack and result-specific bits live here. */
+
+/* Match Activate Work Order's card metrics: 1rem gap, 1.25rem padding. */
+.form-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem;
+
+  .field {
+    gap: 0.5rem;
+  }
+}
+
+.form-card__actions {
+  display: flex;
+  padding-top: 0;
+
+  /* Execute fills the form width, like the MPA reference button. */
+  .button {
+    flex: 1;
+  }
+}
+
+.field__optional {
+  color: var(--color-text-muted);
+  font-weight: 400;
+}
+
+/* BOM/material lookup feedback: sits inline in the form stack. */
+.field__hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+
+  &--error {
+    color: var(--color-danger);
+  }
+}
+
+/* Same top spacing as Activate Work Order's status messages. */
+.message {
+  margin-top: 1rem;
+}
+
+.result-card {
+  margin-top: 1rem;
+
+  &__title {
+    margin: 0 0 0.875rem;
+    font-size: var(--font-size-title-md);
+    font-weight: 700;
+  }
+
+  &__failed-row {
+    background: var(--color-danger-bg);
+  }
+
+  &__status {
+    display: inline-block;
+    padding: 0.125rem 0.5rem;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    font-size: var(--font-size-caption);
+    font-weight: 700;
+
+    &--ok {
+      color: var(--color-success);
+      background: var(--color-success-bg);
+      border-color: var(--color-success-border);
+    }
+
+    &--fail {
+      color: var(--color-danger);
+      background: var(--color-danger-bg);
+      border-color: var(--color-danger-border);
+    }
+
+    /* -206 probe: expected, triggers remove + re-assign — not a real failure. */
+    &--retry {
+      color: var(--color-warning);
+      background: var(--color-warning-bg);
+      border-color: var(--color-warning-border);
+    }
+  }
+}

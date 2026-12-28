@@ -1,0 +1,31 @@
+/* Page-specific styles for work-order activation.
+   Shared card, field, button, and message styles live in global styles.scss.
+   The page width is NOT overridden here: all form pages use the global
+   .page cap in styles.scss so they line up with Serial Check. */
+
+.form-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.field--layer {
+  border: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.radio {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--font-size-body);
+}
+
+.message {
+  margin-top: 1rem;
+}

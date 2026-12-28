@@ -1,0 +1,68 @@
+/* Page-specific styles for the custom-function page.
+   Shared card, page-header, field, button, and message styles
+   live in global styles.scss.
+   The page width is NOT overridden here: all form pages use the global
+   .page cap in styles.scss so they line up with Serial Check. */
+
+.form-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.station-hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+}
+
+.message {
+  margin-top: 1rem;
+}
+
+.results {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.result-card {
+  padding: 1rem;
+
+  &--success {
+    border-left: 3px solid var(--color-success);
+  }
+
+  &__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.5rem;
+  }
+
+  &__station {
+    font-weight: 700;
+  }
+
+  &__code {
+    color: var(--color-danger);
+    font-weight: 700;
+
+    &--ok {
+      color: var(--color-success);
+    }
+  }
+
+  &__text {
+    color: var(--color-text);
+  }
+
+  &__args {
+    margin-top: 0.5rem;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-caption);
+    word-break: break-all;
+  }
+}

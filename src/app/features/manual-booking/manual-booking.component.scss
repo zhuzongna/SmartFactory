@@ -1,0 +1,11 @@
+/* Shared shell for Manual Booking — header + API picker above child pages. */
+
+.api-picker {
+  padding: 1rem;
+  margin-bottom: 1rem;
+
+  /* Full-width select, matching the width of the form card below. */
+  .field {
+    max-width: none;
+  }
+}

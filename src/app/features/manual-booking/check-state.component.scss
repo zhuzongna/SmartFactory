@@ -1,0 +1,26 @@
+/* trCheckSerialNumberState page — shared controls come from _shared.scss. */
+@use './shared' as *;
+
+.table-card {
+  margin-top: 1rem;
+
+  &__title {
+    margin: 0 0 0.75rem;
+    font-size: var(--font-size-title-md);
+    font-weight: 700;
+  }
+
+  &__warn {
+    margin-left: 0.5rem;
+    font-size: var(--font-size-caption);
+    font-weight: 400;
+    color: var(--color-warning);
+  }
+
+  /* Override the global `th, td { text-align: left }` so the check result
+     reads as a compact, centered table. */
+  th,
+  td {
+    text-align: center;
+  }
+}

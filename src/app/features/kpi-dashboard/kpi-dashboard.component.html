@@ -1,0 +1,199 @@
+<div class="page page--wide page--board" data-page-node-id="TguG018XhY3TiQqndDYqQX">
+  <header class="page-header" data-page-node-id="HboPjAEYrjnyHlF58MASbZ">
+    <div data-page-node-id="xD6vi7gySoDYhTTKC97yxP">
+      <h1 class="page-header__title" data-page-node-id="5KoUbi2ldUY7gSUfCXRKXw">KPI Dashboard</h1>
+      <p class="page-header__subtitle" data-page-node-id="42To48lBbfjLM1dCr14JIj">{{ subtitle() }}</p>
+    </div>
+
+    <!-- Controls live together on the header's right edge: a lone timeframe
+         box floating under the title read as a stray form field. -->
+    <div class="page-header__controls">
+      <!-- Station-group chips (Sofia: AOI | ICT) travel with the other
+           controls; a single-group plant (Jinan) never sees them. -->
+      @if (showGroupSwitcher()) {
+      <div class="segmented" role="group" aria-label="Station group">
+        @for (group of stationGroups(); track group.key) {
+        <label class="segment">
+          <input type="radio" name="kpiStationGroup" [value]="group.key" [checked]="activeGroup()?.key === group.key"
+            [disabled]="blockedReason() !== null" (change)="onGroupChange(group.key)" />
+          <span class="segment__label">{{ group.label }}</span>
+        </label>
+        }
+      </div>
+      }
+
+      <div class="segmented" role="group" aria-label="Timeframe">
+        @for (mode of viewModes; track mode.key) {
+        <label class="segment">
+          <input type="radio" name="kpiViewMode" [value]="mode.key" [checked]="viewMode() === mode.key"
+            [disabled]="blockedReason() !== null" (change)="onViewModeChange(mode.key)" />
+          <span class="segment__label">{{ mode.label }}</span>
+        </label>
+        }
+      </div>
+
+      <button class="page-action" type="button" (click)="refreshAll()"
+        [disabled]="loading() || blockedReason() !== null">
+        {{ loading() ? 'Updating…' : 'Refresh' }}
+      </button>
+    </div>
+  </header>
+
+  @if (error()) {
+  <section class="message message--error" role="alert" data-page-node-id="mWzj2TgbFkh0nhN1JHFdB4">
+    <strong data-page-node-id="4sR63bs6barek51erDGAsA">Request failed:</strong> {{ error() }}
+  </section>
+  }
+
+  @if (blockedReason(); as reason) {
+  <!-- Only the card area is replaced. The header (title + controls) stays so
+       the reader can see that the page itself works and exactly what's missing. -->
+  <section class="not-configured" role="status">
+    <p class="not-configured__text">{{ reason }}</p>
+  </section>
+  } @else {
+  <section class="line-card-grid" [attr.data-density]="density()">
+    @for (card of cardViews(); track card.station.number) {
+    <article class="line-card" [attr.data-state]="card.headerState">
+      <header class="line-card__header">
+        <p class="line-card__title">{{ card.station.label }}</p>
+        <!-- No state feed (ICT 1) → conditionDisplay is '' and this line is
+             omitted entirely instead of reporting "State unknown". -->
+        @if (card.conditionDisplay) {
+        <p class="line-card__condition">
+          <span class="line-card__condition-label">Condition:</span>
+          <span class="line-card__condition-value">{{ card.conditionDisplay }}</span>
+        </p>
+        }
+
+        @if (card.productDisplay) {
+        <p class="line-card__product">{{ card.productDisplay }}</p>
+        }
+      </header>
+
+      <div class="line-card__body">
+        <!-- A failed refresh keeps stale numbers visible while saying so: the
+             numbers the operator came to read stay readable. -->
+        @if (card.error) {
+        <p class="line-card__error" role="alert">{{ card.error }}</p>
+        }
+
+        @if (card.hasData) {
+        <!-- Hero pair: FPY / Yield side by side 1:1. Only FPY's value carries
+             the 50/90 state colour (the card's colour); all other card text
+             is black. Below, counts as compact key-value rows. No bars. -->
+        <div class="kpi-hero">
+          @for (cell of card.rates; track cell.label) {
+          <div class="kpi-hero__cell">
+            <p class="kpi-hero__label">{{ cell.label }}</p>
+            <p class="kpi-hero__value" [attr.data-state]="cell.accent ? cell.state : null">
+              {{ cell.display }}@if (cell.unit) {<span class="kpi-hero__unit">{{ cell.unit }}</span>}
+            </p>
+          </div>
+          }
+        </div>
+
+        <dl class="kpi-rows">
+          @for (cell of card.counts; track cell.label) {
+          <div class="kpi-row">
+            <dt class="kpi-row__label">{{ cell.label }}</dt>
+            <dd class="kpi-row__value">{{ cell.display }}</dd>
+          </div>
+          }
+        </dl>
+        } @else if (card.loading) {
+        <p class="line-card__note">Loading KPI values…</p>
+        } @else {
+        <p class="line-card__note">No data for this window.</p>
+        }
+      </div>
+      @if (card.hasData && (card.headerState === 'warning' || card.headerState === 'danger')
+        && viewMode() === 'lastHour') {
+      <div class="line-card__support">
+        <!-- Actions only make sense on the live "last hour" window: by the
+             time an 8h / shift / week window is already bad, it is too late. -->
+        <button class="button" type="button" (click)="requestSupport(card)">
+          Request support
+        </button>
+        <button class="button" type="button" title="Not implemented yet">
+          Start acceptance
+        </button>
+      </div>
+      }
+    </article>
+    }
+  </section>
+  }
+
+  <!-- The board refreshes itself every 15 minutes, so "how old is this?" is a
+       real question standing in front of the screen. One centred line under
+       the cards — the old full-width split left two timestamps shouting across
+       an empty row. Suppressed for an unconfigured plant. -->
+  @if (blockedReason() === null) {
+  <p class="page-foot">
+    <span>{{ windowLabel() }}</span>
+    <span class="page-foot__sep" aria-hidden="true">·</span>
+    <span>Updated {{ lastUpdated() }}</span>
+  </p>
+  }
+
+  <!-- Request support confirmation. Recipients come from the plant-specific
+       table in code — the operator never sees or types an address here.
+       Priority is a marker only; Note is the operator's own description. -->
+  @if (supportTarget(); as card) {
+  <div class="support-backdrop" (click)="cancelSupport()">
+    <section class="support-dialog" role="dialog" aria-modal="true" aria-labelledby="support-dialog-title"
+      (click)="$event.stopPropagation()">
+      <header class="support-dialog__head">
+        <div>
+          <p class="support-dialog__eyebrow">Request support</p>
+          <h2 class="support-dialog__title" id="support-dialog-title">Send support request</h2>
+        </div>
+        <button class="support-dialog__close" type="button" aria-label="Close" (click)="cancelSupport()">×</button>
+      </header>
+
+      <dl class="support-dialog__summary">
+        <div>
+          <dt>Line</dt>
+          <dd>{{ card.station.label }}</dd>
+        </div>
+        <div>
+          <dt>Station</dt>
+          <dd>{{ card.station.number }}</dd>
+        </div>
+        <div class="support-dialog__full">
+          <dt>FPY</dt>
+          <dd>{{ card.rates[0].display }}%</dd>
+        </div>
+      </dl>
+
+      <div class="support-dialog__priority">
+        <span class="support-dialog__label">Priority</span>
+        <div class="support-dialog__segmented" role="group" aria-label="Priority">
+          @for (priority of supportPriorities; track priority) {
+          <button type="button" class="support-dialog__option"
+            [class.support-dialog__option--active]="supportPriority() === priority"
+            [attr.aria-pressed]="supportPriority() === priority"
+            (click)="supportPriority.set(priority)">
+            {{ priority }}
+          </button>
+          }
+        </div>
+      </div>
+
+      <label class="support-dialog__note">
+        <span>Note (optional)</span>
+        <textarea rows="3" [value]="supportNote()" (input)="supportNote.set($any($event.target).value)"
+          placeholder="Describe the issue for the support engineer…"></textarea>
+      </label>
+
+      <footer class="support-dialog__actions">
+        <button class="button" type="button" [disabled]="supportSending()" (click)="cancelSupport()">Cancel</button>
+        <button class="button button--primary" type="button" [disabled]="supportSending()" (click)="confirmSupport()">
+          {{ supportSending() ? 'Sending…' : 'Send request' }}
+        </button>
+      </footer>
+    </section>
+  </div>
+  }
+</div>

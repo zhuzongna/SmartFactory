@@ -1,0 +1,12 @@
+/* trUploadState page — shared controls come from _shared.scss. */
+@use './shared' as *;
+
+.table-card {
+  margin-top: 1rem;
+
+  &__title {
+    margin: 0 0 0.75rem;
+    font-size: var(--font-size-title-md);
+    font-weight: 700;
+  }
+}

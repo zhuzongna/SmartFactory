@@ -1,0 +1,59 @@
+<div class="page">
+  <header class="page-header">
+    <h1 class="page-header__title">Custom Function</h1>
+  </header>
+
+  <section class="card form-card">
+    <label class="field">
+      <span class="field__label">Function</span>
+      <select class="field__control" [(ngModel)]="presetId">
+        @for (preset of presets; track preset.id) {
+        <option [value]="preset.id">{{ preset.label }}</option>
+        }
+      </select>
+    </label>
+
+    @for (field of currentPreset.fields; track field.key) {
+    <label class="field">
+      <span class="field__label">{{ field.label }}</span>
+      <input class="field__control" type="text" [placeholder]="field.placeholder" [value]="values()[field.key] ?? ''"
+        (input)="updateValue(field.key, $event)" />
+    </label>
+    }
+
+    <!-- @if (currentPreset.stations.length) {
+    <p class="station-hint">
+      Executes sequentially for: {{ currentPreset.stations.join(', ') }}
+    </p>
+    } -->
+
+    <button class="button button--primary" type="button" (click)="execute()" [disabled]="loading()">
+      {{ loading() ? 'Executing…' : 'Execute' }}
+    </button>
+  </section>
+
+  @if (error()) {
+  <section class="message message--error" role="alert">
+    <strong>Request failed:</strong> {{ error() }}
+  </section>
+  }
+
+  @if (results().length) {
+  <section class="results">
+    @for (result of results(); track $index) {
+    <article class="card result-card" [class.result-card--success]="result.returnValue === 0">
+      <div class="result-card__head">
+        <span class="result-card__station">{{ result.station }}</span>
+        <span class="result-card__code" [class.result-card__code--ok]="result.returnValue === 0">
+          {{ result.returnValue }}
+        </span>
+      </div>
+      <div class="result-card__text">{{ result.text }}</div>
+      @if (result.outArgs.length) {
+      <div class="result-card__args">{{ result.outArgs.join(' | ') }}</div>
+      }
+    </article>
+    }
+  </section>
+  }
+</div>

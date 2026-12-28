@@ -1,0 +1,84 @@
+<!-- trCheckSerialNumberState — read-only check. No WRITE warning: this action
+     reads serial state only. -->
+
+<section class="card form-card">
+  <label class="field">
+    <span class="field__label">Station number</span>
+    <input class="field__control" type="text" placeholder="e.g. 048001600001" [(ngModel)]="stationNumber"
+      [disabled]="loading()" />
+  </label>
+
+  <div class="choice-group">
+    <span class="field__label">Process layer</span>
+    <div class="segmented" role="group" aria-label="Process layer">
+      @for (option of processLayers; track option.value) {
+      <button class="segmented__option" [class.segmented__option--active]="processLayer() === option.value"
+        type="button" [disabled]="loading()" (click)="processLayer.set(option.value)">
+        {{ option.label }}
+      </button>
+      }
+    </div>
+  </div>
+
+  <div class="choice-group">
+    <span class="field__label">Select panel</span>
+    <div class="segmented" role="group" aria-label="Select panel">
+      @for (option of panelModes; track option.value) {
+      <button class="segmented__option" [class.segmented__option--active]="checkMultiBoard() === option.value"
+        type="button" [disabled]="loading()" (click)="checkMultiBoard.set(option.value)">
+        {{ option.label }}
+      </button>
+      }
+    </div>
+  </div>
+
+  <label class="field">
+    <span class="field__label">Serial number</span>
+    <input class="field__control" type="text" placeholder="e.g. N0TDN9T3HSV" [(ngModel)]="serialNumber"
+      [disabled]="loading()" />
+  </label>
+
+  <div class="form-card__actions">
+    <button class="button button--primary" type="button" [disabled]="!canSubmit()" (click)="execute()">
+      {{ loading() ? 'Checking…' : 'Execute' }}
+    </button>
+  </div>
+</section>
+
+@if (error()) {
+<section class="message message--error" role="alert">
+  <strong>Request failed:</strong> {{ error() }}
+</section>
+}
+
+@if (rows().length) {
+<section class="card table-card">
+  <h2 class="table-card__title">
+    Result
+    @if (returnValue() === 5) {
+    <span class="table-card__warn">(warnings — not all records processed)</span>
+    }
+  </h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Serial number</th>
+          <th>Position</th>
+          <th>State</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track $index) {
+        <tr>
+          <td>{{ row.serialNumber }}</td>
+          <td>{{ row.serialNumberPos }}</td>
+          <!-- Mapped text on screen; raw number kept in the tooltip for audit. -->
+          <td [attr.title]="'Raw value: ' + row.serialNumberState">{{ stateLabel(row.serialNumberState) }}</td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+}

@@ -1,0 +1,31 @@
+<div class="mes-shell">
+  <div class="mes-shell__body">
+    <!-- Left navigation rail: brand + labelled items -->
+    <nav class="icon-rail" aria-label="Main navigation">
+      <div class="icon-rail__brand">
+        <img class="icon-rail__logo" src="assets/brand/1.jpg" alt="FESTO" decoding="async" />
+      </div>
+      <ul class="icon-rail__list">
+        @for (item of navItems; track item.id) {
+        <li class="icon-rail__item">
+          <a class="icon-rail__link" [routerLink]="item.route" [queryParams]="plantQueryParams"
+            routerLinkActive="icon-rail__link--active" [routerLinkActiveOptions]="{ exact: item.exact !== false }"
+            [attr.data-label]="item.label" [attr.aria-label]="item.label">
+            <app-ui-icon class="icon-rail__icon" [name]="item.icon" />
+            <span class="icon-rail__label">{{ item.label }}</span>
+          </a>
+        </li>
+        }
+      </ul>
+    </nav>
+
+    <!-- Main content -->
+    <main class="content">
+      <router-outlet />
+      <!-- <p class="plant-debug">Current plant: {{ plantContext.displayName() }}</p> -->
+    </main>
+  </div>
+
+  <!-- Global toast stack -->
+  <app-ui-toast />
+</div>

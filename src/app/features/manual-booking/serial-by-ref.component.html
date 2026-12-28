@@ -1,0 +1,57 @@
+<!-- trGetSerialNumberBySerialNumberRef — read-only panel lookup on the TEST iTAC. -->
+
+<section class="card form-card">
+  <label class="field">
+    <span class="field__label">Station number</span>
+    <input class="field__control" type="text" placeholder="e.g. 048001600001" [(ngModel)]="stationNumber"
+      [disabled]="loading()" />
+  </label>
+
+  <label class="field">
+    <span class="field__label">Serial numberRef</span>
+    <input class="field__control" type="text" placeholder="e.g. HLV48GYMBXZ" [(ngModel)]="serialNumberRef"
+      [disabled]="loading()" />
+  </label>
+
+  <div class="form-card__actions">
+    <button class="button button--primary" type="button" [disabled]="!canSubmit()" (click)="execute()">
+      {{ loading() ? 'Looking up…' : 'Execute' }}
+    </button>
+  </div>
+</section>
+
+@if (error()) {
+<section class="message message--error" role="alert">
+  <strong>Request failed:</strong> {{ error() }}
+</section>
+}
+
+@if (warning()) {
+<section class="message message--warning" role="status">
+  <strong>Hint:</strong> {{ warning() }}
+</section>
+}
+
+@if (rows().length) {
+<section class="card table-card">
+  <h2 class="table-card__title">Panel members</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Serial number</th>
+          <th>Position</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of rows(); track $index) {
+        <tr>
+          <td>{{ row.serialNumber }}</td>
+          <td>{{ row.serialNumberPos }}</td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+}

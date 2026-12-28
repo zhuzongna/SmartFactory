@@ -1,0 +1,148 @@
+<!-- trUploadState — write operation. The WRITE warning is action-specific so
+     it lives here, not in the shared shell (the check action is read-only). -->
+
+<section class="card form-card">
+  <label class="field">
+    <span class="field__label">Station number</span>
+    <input class="field__control" type="text" placeholder="e.g. 048001600001" [(ngModel)]="stationNumber"
+      [disabled]="loading()" />
+  </label>
+
+  <!-- Segmented buttons: all options visible, no hidden dropdown, large hit
+       target. Labels carry NO digits — the number lives only in the value
+       that is sent to trUploadState. -->
+  <div class="choice-group">
+    <span class="field__label">Process layer</span>
+    <div class="segmented" role="group" aria-label="Process layer">
+      @for (option of processLayers; track option.value) {
+      <button class="segmented__option" [class.segmented__option--active]="processLayer() === option.value"
+        type="button" [disabled]="loading()" (click)="processLayer.set(option.value)">
+        {{ option.label }}
+      </button>
+      }
+    </div>
+  </div>
+
+  <div class="choice-group">
+    <span class="field__label">State</span>
+    <div class="segmented" role="group" aria-label="State">
+      @for (option of states; track option.value) {
+      <button class="segmented__option" [class.segmented__option--active]="serialNumberState() === option.value"
+        type="button" [disabled]="loading()" (click)="serialNumberState.set(option.value)">
+        {{ option.label }}
+      </button>
+      }
+    </div>
+  </div>
+
+  <div class="choice-group">
+    <span class="field__label">Select panel</span>
+    <div class="segmented" role="group" aria-label="Select panel">
+      @for (option of panelModes; track option.value) {
+      <button class="segmented__option" [class.segmented__option--active]="duplicateSerialNumber() === option.value"
+        type="button" [disabled]="loading()" (click)="duplicateSerialNumber.set(option.value)">
+        {{ option.label }}
+      </button>
+      }
+    </div>
+  </div>
+
+  <label class="field">
+    <span class="field__label">Serial number(s) — one per line</span>
+    <textarea class="field__control" rows="5" placeholder="HLV48GYMBXZ" [(ngModel)]="serialsInput"
+      [disabled]="loading()"></textarea>
+  </label>
+
+  <div class="form-card__actions">
+    <button class="button button--primary" type="button" [disabled]="!canSubmit()" (click)="openConfirm()">
+      {{ loading() ? 'Uploading… ' + results().length + ' / ' + serials().length : 'Upload state' }}
+    </button>
+  </div>
+</section>
+
+@if (error()) {
+<section class="message message--error" role="alert">
+  <strong>Request failed:</strong> {{ error() }}
+</section>
+}
+
+@if (results().length) {
+<section class="card table-card">
+  <h2 class="table-card__title">Results</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Serial number</th>
+          <th>Return value</th>
+          <th>Result</th>
+          <th>Request payload</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (outcome of results(); track $index) {
+        <tr>
+          <td>{{ outcome.serial }}</td>
+          <td>{{ outcome.returnValue }}</td>
+          <td>{{ outcome.text }}</td>
+          <td>
+            <details class="audit">
+              <summary>View payload</summary>
+              <pre>{{ outcome.request | json }}</pre>
+            </details>
+          </td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>
+}
+
+<!-- Second gate: a WRITE must be confirmed with the exact numbers shown. -->
+@if (confirmOpen()) {
+<div class="modal-backdrop" (click)="closeConfirm()">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title" (click)="$event.stopPropagation()">
+    <header class="modal__head">
+      <h2 class="modal__title" id="confirm-title">Confirm manual booking</h2>
+    </header>
+
+    <p class="modal__lead">
+      This will WRITE serial state on the TEST system for {{ payloadPreview().serialNumbers.length }} serial(s).
+    </p>
+
+    <dl class="modal__grid">
+      <div class="modal__cell">
+        <dt>Station number</dt>
+        <dd>{{ payloadPreview().stationNumber }}</dd>
+      </div>
+      <div class="modal__cell">
+        <dt>Process layer</dt>
+        <dd>{{ payloadPreview().processLayerLabel }}
+          <span class="modal__code">({{ payloadPreview().processLayer }})</span>
+        </dd>
+      </div>
+      <div class="modal__cell">
+        <dt>State</dt>
+        <dd>{{ payloadPreview().serialNumberStateLabel }}
+          <span class="modal__code">({{ payloadPreview().serialNumberState }})</span>
+        </dd>
+      </div>
+      <div class="modal__cell">
+        <dt>Select panel</dt>
+        <dd>{{ payloadPreview().duplicateSerialNumberLabel }}
+          <span class="modal__code">({{ payloadPreview().duplicateSerialNumber }})</span>
+        </dd>
+      </div>
+    </dl>
+
+    <h3 class="modal__section">Serial numbers</h3>
+    <pre class="modal__serials">{{ serialListText() }}</pre>
+
+    <footer class="modal__foot">
+      <button class="button" type="button" (click)="closeConfirm()">Cancel</button>
+      <button class="button button--danger" type="button" (click)="execute()">Confirm &amp; upload</button>
+    </footer>
+  </div>
+</div>
+}

@@ -1,0 +1,236 @@
+/* Shared controls for Manual Booking child pages. Imported by each child's
+   component SCSS so it stays component-scoped (Angular emulated encapsulation). */
+
+/* Danger variant for actions that change serial state. Qualified with .button
+   so it outranks the global .button / .button:hover rules. */
+.button.button--danger {
+  background: var(--color-danger);
+  border-color: var(--color-danger);
+  color: #fff;
+
+  &:hover {
+    background: #b91c1c;
+    border-color: #b91c1c;
+  }
+
+  &:active {
+    background: #991b1b;
+  }
+}
+
+/* Single vertical stack with even spacing — every label sits above a
+   full-width control, matching the reference form layout. */
+.form-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1rem;
+
+  .field {
+    gap: 0.5rem;
+  }
+}
+
+.form-card__actions {
+  display: flex;
+  padding-top: 0;
+
+  /* Primary action fills the card width, like the reference form's Execute. */
+  .button {
+    flex: 1;
+  }
+}
+
+/* ---------- Segmented choices ---------- */
+
+/* Vertical again, like the reference form: label on top, control below,
+   with an even gap to the next field supplied by .form-card. */
+.choice-group {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+
+/* One continuous tab strip: options sit flush against each other with thin
+   dividers and a single rounded frame — the flat segmented-control look. */
+.segmented {
+  display: flex;
+  flex-wrap: nowrap;
+  width: 100%;
+  max-width: 100%;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--color-surface);
+
+  &__option {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0.5rem 0.875rem;
+    border: 0;
+    border-right: 1px solid var(--color-border);
+    border-radius: 0;
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-family: inherit;
+    font-size: var(--font-size-body);
+    font-weight: 400;
+    cursor: pointer;
+
+    &:last-child {
+      border-right: 0;
+    }
+
+    &:hover:not(:disabled) {
+      background: var(--color-bg);
+    }
+
+    &--active,
+    &--active:hover:not(:disabled) {
+      background: var(--color-primary);
+      color: #fff;
+      font-weight: 700;
+    }
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    &:focus-visible {
+      outline: 1px solid var(--color-primary);
+      outline-offset: -2px;
+    }
+  }
+}
+
+/* ---------- Per-serial audit trail ---------- */
+
+.audit {
+  font-size: var(--font-size-caption);
+
+  summary {
+    cursor: pointer;
+  }
+
+  pre {
+    margin: 0.5rem 0 0;
+    padding: 0.5rem;
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+}
+
+/* ---------- Confirmation dialog ---------- */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.modal {
+  width: min(44rem, 100%);
+  max-height: calc(100vh - 3rem);
+  overflow: auto;
+  padding: 1.25rem 1.5rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-overlay);
+
+  &__head {
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  &__title {
+    margin: 0;
+    font-size: var(--font-size-title-lg);
+    font-weight: 700;
+    color: var(--color-text-strong);
+  }
+
+  &__lead {
+    margin: 1rem 0;
+    font-size: var(--font-size-body);
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px;
+    margin: 0;
+    background: var(--color-border);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+  }
+
+  &__cell {
+    padding: 0.625rem 0.75rem;
+    background: var(--color-surface);
+
+    dt {
+      margin: 0 0 0.25rem;
+      font-size: var(--font-size-caption);
+      color: var(--color-text-muted);
+    }
+
+    dd {
+      margin: 0;
+      font-size: var(--font-size-body);
+      font-weight: 700;
+    }
+  }
+
+  /* Numbers stay visible in the dialog: the operator confirms 0/1/2, not
+     just a word that could be mis-clicked. */
+  &__code {
+    font-weight: 400;
+    color: var(--color-text-muted);
+  }
+
+  &__section {
+    margin: 1.25rem 0 0.5rem;
+    font-size: var(--font-size-title-md);
+    font-weight: 700;
+  }
+
+  &__serials {
+    margin: 0;
+    padding: 0.75rem 1rem;
+    max-height: 12rem;
+    overflow-y: auto;
+    background: var(--color-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-sans);
+    font-size: var(--font-size-body);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  &__foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding-top: 1.25rem;
+  }
+}
+
+@media (max-width: 40rem) {
+  .modal__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

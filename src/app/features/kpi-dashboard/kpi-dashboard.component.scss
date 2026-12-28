@@ -1,0 +1,651 @@
+/* KPI Dashboard — card wall, SAP Fiori / Codebeamer look.
+   Reference traits, kept from the previous pass:
+     - flat white cards, 1px hairline, 12px radius, NO shadow
+     - Festo type sheet: card text is black, Regular/Bold weights only, words
+       in mixed case (acronyms like FPY keep capitals); only FPY's value is
+       coloured by the unified 50/90 rule (kpiState), matching the header band
+     - B3 layout: FPY / Yield as a big hero pair (1:1), counts
+       (Pass / First pass / Total) as tight label-left / value-right rows
+     - the timeframe is a segmented strip on the header's right edge, next to
+       Refresh — controls travel together instead of floating in their own box
+   New in this pass: one card per production line (no Station dropdown, no
+   donut), centred on the page — with a single line (Jinan) the lone card sits
+   in the middle of the board instead of stretching across it. */
+
+.page--board {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.page--board .page-header {
+  /* Centre the controls against the title block; wrapping keeps them usable
+     on a narrow terminal instead of squeezing the segmented strip. */
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 0;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* Timeframe + Refresh travel together on the header's right edge. */
+.page-header__controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-left: auto;
+}
+
+.page-action {
+  flex: 0 0 auto;
+  height: 2.125rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 0.25rem;
+  background: var(--color-surface);
+  /* Black text: Refresh is an action, not a state — blue is reserved for
+     state (selection) and brand backgrounds. Hover/focus keep the blue. */
+  color: #000000;
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.page-action:hover:not(:disabled) {
+  background: var(--color-primary-subtle);
+  border-color: var(--color-primary-border);
+}
+
+.page-action:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ---------- Timeframe segmented strip ---------- */
+
+/* Timeframe: radio semantics, boxed as one segmented strip. */
+.segmented {
+  display: inline-flex;
+  height: 2.25rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 0.25rem;
+  background: var(--color-surface);
+  overflow: hidden;
+}
+
+.segment {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+}
+
+.segment input {
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.segment__label {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.875rem;
+  font-size: 0.8125rem;
+  color: var(--color-text);
+  white-space: nowrap;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.segment:not(:last-child) .segment__label {
+  border-right: 1px solid var(--color-border);
+}
+
+.segment:hover input:not(:checked) + .segment__label {
+  background: var(--color-surface-hover);
+}
+
+.segment input:checked + .segment__label {
+  background: #e8f1fb;
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.segment input:focus-visible + .segment__label {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+/* ---------- Line-card wall ---------- */
+
+/* auto-fit + a max track width + centred content: several cards (Sofia) wrap
+   into centred rows of equal width. `min(100%, …)` keeps a very narrow
+   viewport from overflowing.
+
+   Tile size follows the wall's population via data-density (computed from the
+   station count in the component): two lines get a wall-board tile readable
+   from across the floor; eight lines get compact tiles that fit one glance.
+   A fixed 400×500 px for every plant was rejected — it is either too small to
+   read alone or too big to fit a full line-up. */
+.line-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 30rem));
+  justify-content: center;
+  gap: 1rem;
+}
+
+/* ≤ 2 stations — the wall-board tile: ~416×500 px. Type scales up with it so
+   the extra height carries bigger numbers instead of empty white. */
+.line-card-grid[data-density='roomy'] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 26rem));
+  gap: 1.25rem;
+}
+
+.line-card-grid[data-density='roomy'] .line-card {
+  min-height: 31.25rem;
+}
+
+.line-card-grid[data-density='roomy'] .line-card__title {
+  font-size: 1.0625rem;
+}
+
+.line-card-grid[data-density='roomy'] .kpi-hero__label,
+.line-card-grid[data-density='roomy'] .kpi-row__label {
+  font-size: 0.8125rem;
+}
+
+.line-card-grid[data-density='roomy'] .kpi-hero__value {
+  font-size: clamp(2.25rem, 2.4vw, 2.875rem);
+}
+
+.line-card-grid[data-density='roomy'] .kpi-row {
+  padding: 0.75rem 0;
+}
+
+.line-card-grid[data-density='roomy'] .kpi-row__value {
+  font-size: 1.5rem;
+}
+
+/* 6+ stations (Sofia): tiles shrink so the whole wall still reads at once. */
+.line-card-grid[data-density='compact'] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 22rem));
+}
+
+.line-card-grid[data-density='compact'] .line-card__body {
+  gap: 0.875rem;
+  padding: 0.875rem 1rem;
+}
+
+.line-card-grid[data-density='compact'] .kpi-hero {
+  min-height: 3.5rem;
+}
+
+.line-card-grid[data-density='compact'] .kpi-hero__value {
+  font-size: clamp(1.5rem, 1.8vw, 1.875rem);
+}
+
+.line-card-grid[data-density='compact'] .kpi-row {
+  padding: 0.4375rem 0;
+}
+
+.line-card-grid[data-density='compact'] .kpi-row__value {
+  font-size: 1rem;
+}
+
+.line-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  /* 12px: visibly soft corners on a ~400px tile without the toy-app look.
+     overflow:hidden already clips the coloured header and the grid's outer
+     cells to this radius, so the four corners follow automatically. */
+  border-radius: 12px;
+  /* Tabular lining figures card-wide (the Festo web-essentials practice):
+     every number — KPI values, work-order ids, timestamps — keeps a constant
+     advance width, so columns line up and a refresh (840 -> 9) never shifts
+     the layout. font-feature-settings repeats tnum/lnum for fonts that only
+     honour the older switch. */
+  font-feature-settings: "tnum", "lnum";
+  font-variant-numeric: lining-nums tabular-nums;
+  overflow: hidden;
+}
+
+/* The header IS the status light: its background carries the FPY state, so a
+   glance from across the floor answers "is this line healthy?" before any
+   number is read. White bold text on each deepened band stays >= 4.5:1.
+   All three lines (title / state / product) are centred, matching the hero
+   pair's symmetric axis below. Idle band: #717D86. */
+.line-card__header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.75rem 1rem;
+  background: #717D86;
+  color: #ffffff;
+  text-align: center;
+}
+
+.line-card[data-state='success'] .line-card__header {
+  /* #0091DC, not --color-success: 5.5:1 vs 3.8:1 with white text. */
+  background: #2F9E44;
+}
+
+.line-card[data-state='warning'] .line-card__header {
+  background: var(--color-warning);
+}
+
+.line-card[data-state='danger'] .line-card__header {
+  background: var(--color-danger);
+}
+
+.line-card__title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.line-card__condition {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  opacity: 0.92;
+}
+
+.line-card__product {
+  margin: 0.125rem 0 0;
+  font-size: 0.6875rem;
+  opacity: 0.85;
+  /* Long product strings (Cyrillic part descriptions, "8154056 Платка …
+     (WO …)") wrap up to TWO centred lines instead of being cut to one
+     ellipsised line; only text that still overflows the second line is
+     clamped. -webkit-line-clamp is the cross-browser two-line clamp. */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The body: hero pair (FPY / YIELD) on top, compact key-value rows below.
+   The hero grows with the tile (flex:1) so a tall roomy card fills its height
+   with big centred numbers instead of a dead white band. */
+.line-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  flex: 1;
+  padding: 1.25rem 1.5rem;
+}
+
+/* FPY | Yield side by side, 1:1, split by a hairline. The numbers are the
+   loudest thing on the card (~28px / 700). All card text is black per the
+   Festo type sheet; only FPY's value is coloured by the 50/90 rule. */
+.kpi-hero {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  flex: 1;
+  min-height: 4.5rem;
+}
+
+.kpi-hero__cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-width: 0;
+  padding: 0.25rem 0.75rem;
+}
+
+.kpi-hero__cell + .kpi-hero__cell {
+  border-left: 1px solid var(--color-border);
+}
+
+.kpi-hero__label {
+  margin: 0;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: #000000;
+}
+
+.kpi-hero__value {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+  color: #000000;
+}
+
+/* The accent cell (FPY) keeps the same deepened 50/90 palette as the header
+   band. No data (idle) simply stays black. */
+.kpi-hero__value[data-state='success'] {
+  color: #047857;
+}
+
+.kpi-hero__value[data-state='warning'] {
+  color: var(--color-warning);
+}
+
+.kpi-hero__value[data-state='danger'] {
+  color: var(--color-danger);
+}
+
+.kpi-hero__unit {
+  font-size: 0.5em;
+  font-weight: 700;
+  margin-left: 0.04em;
+}
+
+/* Pass / First pass / Total: tight key-value rows, label left, value right.
+   Hairline top borders separate the rows — no boxes, no bars, black text. */
+.kpi-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.kpi-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5625rem 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.kpi-row__label {
+  margin: 0;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: #000000;
+}
+
+.kpi-row__value {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #000000;
+  white-space: nowrap;
+}
+
+/* Error banner above the numbers: stale values stay visible below it. The
+   body is padded again, so the banner only needs a left accent bar. */
+.line-card__error {
+  margin: 0;
+  padding: 0.625rem 0.875rem;
+  border-left: 3px solid var(--color-danger);
+  background: var(--color-surface-hover);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--color-danger);
+}
+
+.line-card__note {
+  margin: auto 0;
+  padding: 2rem 1.25rem;
+  font-size: 0.75rem;
+  /* Card text is black per the type sheet — status notes included. */
+  color: #000000;
+}
+
+/* ---------- Empty / footer ---------- */
+
+/* An unconfigured plant (none today) or an unknown ?plant= code.
+   Deliberately NOT a red error banner: nothing has failed, a station list is
+   simply missing, and an operator standing in front of a wall board cannot act
+   on an error. Neutral surface + one bold line naming the site. */
+.not-configured {
+  padding: 2.5rem 1.5rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-warning);
+  border-radius: 0.25rem;
+}
+
+.not-configured__text {
+  margin: 0;
+  max-width: 46rem;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--color-text);
+}
+
+/* One centred context line: window range · last update. */
+.page-foot {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.page-foot__sep {
+  opacity: 0.6;
+}
+
+.line-card__support {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-top: 0.75rem;
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+    padding-bottom: 0.5rem;
+}
+
+/* ---------- Request support confirmation dialog ----------
+   Self-contained class names: Angular's emulated view encapsulation keeps
+   Serial Check's component-scoped .modal rules from reaching this template. */
+
+.support-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.support-dialog {
+  width: min(30rem, 100%);
+  max-height: calc(100vh - 3rem);
+  overflow: auto;
+  padding: 1.25rem 1.5rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-overlay);
+
+  &__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  &__eyebrow {
+    margin: 0 0 0.25rem;
+    font-size: var(--font-size-caption);
+    letter-spacing: 0.04em;
+    color: var(--color-text-muted);
+  }
+
+  &__title {
+    margin: 0;
+    font-size: var(--font-size-title-lg);
+    line-height: var(--line-height-tight);
+    font-weight: 700;
+    color: var(--color-text-strong);
+  }
+
+  &__close {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text);
+    font-size: 1.25rem;
+    line-height: 1;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-border);
+    }
+
+    &:focus-visible {
+      outline: 1px solid var(--color-primary);
+      outline-offset: 2px;
+    }
+  }
+
+  /* The 1px gaps are the container background showing through — same
+     hairline technique as the failure-note modal in Serial Check. */
+  &__summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px;
+    margin: 1.25rem 0 0;
+    background: var(--color-border);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+
+    > div {
+      min-width: 0;
+      padding: 0.75rem 0.875rem;
+      background: var(--color-surface);
+    }
+
+    dt {
+      margin: 0 0 0.25rem;
+      font-size: var(--font-size-caption);
+      color: var(--color-text-muted);
+    }
+
+    dd {
+      margin: 0;
+      font-size: 0.875rem;
+      font-weight: 700;
+      color: var(--color-text-strong);
+      word-break: break-all;
+    }
+  }
+
+  &__full {
+    grid-column: 1 / -1;
+  }
+
+  /* Priority + Note share the same bold caption style. */
+  &__label {
+    display: block;
+    font-size: var(--font-size-caption);
+    font-weight: 700;
+    color: var(--color-text);
+  }
+
+  &__priority {
+    margin-top: 1.25rem;
+  }
+
+  &__segmented {
+    display: flex;
+    width: 100%;
+    margin-top: 0.5rem;
+    border: 1px solid var(--color-border-strong);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+  }
+
+  &__option {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0.5rem 0.25rem;
+    border: 0;
+    border-right: 1px solid var(--color-border);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-family: inherit;
+    font-size: 0.8125rem;
+    font-weight: 400;
+    cursor: pointer;
+    transition: background var(--transition-fast), color var(--transition-fast);
+
+    &:last-child {
+      border-right: 0;
+    }
+
+    &:hover:not(&--active) {
+      background: var(--color-surface-hover);
+    }
+
+    &--active {
+      background: var(--color-primary);
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--color-primary);
+      outline-offset: -2px;
+    }
+  }
+
+  &__note {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-top: 1.25rem;
+
+    > span {
+      font-size: var(--font-size-caption);
+      font-weight: 700;
+      color: var(--color-text);
+    }
+
+    textarea {
+      width: 100%;
+      padding: 0.625rem 0.75rem;
+      border: 1px solid var(--color-border-strong);
+      border-radius: 0.25rem;
+      background: var(--color-surface);
+      color: var(--color-text);
+      font-family: inherit;
+      font-size: 0.875rem;
+      resize: vertical;
+    }
+  }
+
+  &__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+  }
+}
