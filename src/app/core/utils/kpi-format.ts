@@ -66,24 +66,3 @@ const integerFormatter = new Intl.NumberFormat('en-US');
 export function formatInteger(value: number | null): string {
   return value !== null && Number.isFinite(value) ? integerFormatter.format(Math.round(value)) : '—';
 }
-
-/**
- * "2026-10-20 10:18" — fixed 24h format.
- *
- * Deliberately NOT locale-dependent: shop-floor terminals run different OS
- * languages, and `toLocaleString()` gives "10/20/2026, 10:18:00 AM" on en-US
- * and something else on zh-CN. A dashboard that prints the same window in two
- * different formats depending on which PC you look at is a bug magnet.
- */
-export function formatDateTime(ms: number): string {
-  const d = new Date(ms);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-/** "10:18:12" — fixed 24h clock, same reasoning as formatDateTime. */
-export function formatClock(ms: number): string {
-  const d = new Date(ms);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-}

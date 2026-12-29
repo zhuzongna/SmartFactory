@@ -24,6 +24,8 @@ export interface PlantProfile {
   name: string;
   /** ISO 3166-1 alpha-2, used for the `locale` we hand to iTAC. */
   country: string;
+  /** IANA time zone for production dates and dashboard timestamps. */
+  timeZone: string;
   /**
    * iTAC REST action endpoint for THIS plant, including the
    * `/imsapi/rest/actions` suffix — e.g. '/mes/imsapi/rest/actions'.

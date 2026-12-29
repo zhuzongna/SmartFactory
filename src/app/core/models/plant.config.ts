@@ -164,6 +164,7 @@ export const PLANTS: PlantProfile[] = [
     id: '0480',
     name: 'Jinan',
     country: 'CN',
+    timeZone: 'Asia/Shanghai',
     itacBaseUrl: '/mes/imsapi/rest/actions',
     loginStationNumber: '048001100002',
     // Three groups → segmented switcher (Lines | SPI | THT), one wall at a
@@ -180,6 +181,7 @@ export const PLANTS: PlantProfile[] = [
     id: '0530',
     name: 'Sofia',
     country: 'BG',
+    timeZone: 'Europe/Sofia',
     // Sofia iTAC lives at http://sdet3014:9090/mes/... — the frontend only
     // ever sees this path: the reverse proxy (dev: proxy.conf.json, prod:
     // nginx.conf) rewrites /mes-sofia/... to /mes/... on that host.
@@ -201,6 +203,7 @@ export const PLANTS: PlantProfile[] = [
     id: '0002',
     name: 'Scharnhausen',
     country: 'DE',
+    timeZone: 'Europe/Berlin',
     // Scharnhausen iTAC lives at http://sdet3014:9090/mes/... — the SAME
     // instance as Sofia, so the proxy rewrite is identical; only the frontend
     // path differs (/mes-german vs /mes-sofia) so each plant's traffic stays

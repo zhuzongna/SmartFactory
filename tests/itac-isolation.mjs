@@ -15,6 +15,7 @@ await build({
       export { ToastService } from './src/app/core/ui/toast.service';
       export { ActivatedRoute, Router } from '@angular/router';
       export { SERIAL_BOOKING_REQUEST_KEYS } from './src/app/core/models/itac.models';
+      export { resolveKpiWindow } from './src/app/core/utils/shift-time';
       export { KpiDashboardComponent } from './src/app/features/kpi-dashboard/kpi-dashboard.component';
       export { KpiApiService } from './src/app/core/services/kpi-api.service';
       export { SupportService } from './src/app/core/services/support.service';
@@ -319,6 +320,7 @@ async function kpiCard(t, values) {
   const requests = [];
   const plant = {
     id: '0480',
+    timeZone: 'Asia/Shanghai',
     stationGroups: [{ key: 'aoi', stations: [{ number: '123', label: 'Line 1' }] }]
   };
   const http = {
@@ -378,4 +380,69 @@ test('an incomplete KPI snapshot cannot send a support request with fabricated z
   page.requestSupport(card);
   page.confirmSupport();
   assert.equal(requests.length, 0);
+});
+
+test('the plant determines the last shift, independent of the browser time zone', t => {
+  const previous = process.env.TZ;
+  t.after(() => {
+    if (previous === undefined) delete process.env.TZ;
+    else process.env.TZ = previous;
+  });
+  const now = Date.parse('2026-01-14T08:00:00Z');
+  const cases = [
+    ['0480', '2026-01-13T22:00:00Z', '2026-01-14T06:00:00Z', '2026-01-14 06:00 – 14:00'],
+    ['0530', '2026-01-13T20:00:00Z', '2026-01-14T04:00:00Z', '2026-01-13 22:00 – 2026-01-14 06:00'],
+    ['0002', '2026-01-13T21:00:00Z', '2026-01-14T05:00:00Z', '2026-01-13 22:00 – 2026-01-14 06:00']
+  ];
+  for (const browserZone of ['Asia/Shanghai', 'Europe/Sofia', 'America/New_York']) {
+    process.env.TZ = browserZone;
+    for (const [plant, from, to, label] of cases) {
+      const zone = api.findPlant(plant).timeZone;
+      assert.deepEqual(api.resolveKpiWindow('lastShift', zone, now), {
+        from: Date.parse(from), to: Date.parse(to), label
+      });
+    }
+  }
+});
+
+test('Saturday 06:00 closes both the night shift and production week in Sofia', () => {
+  const zone = api.findPlant('0530').timeZone;
+  const cutoff = Date.parse('2026-07-11T03:00:00Z');
+  const shift = ms => api.resolveKpiWindow('lastShift', zone, ms);
+  const week = ms => api.resolveKpiWindow('lastWeek', zone, ms);
+  assert.equal(shift(cutoff - 1).label, '2026-07-10 14:00 – 22:00');
+  assert.equal(week(cutoff - 1).label, '2026-06-29 00:00 – 2026-07-04 06:00');
+  assert.equal(shift(cutoff).label, '2026-07-10 22:00 – 2026-07-11 06:00');
+  assert.equal(week(cutoff).label, '2026-07-06 00:00 – 2026-07-11 06:00');
+  assert.equal(week(cutoff).from, Date.parse('2026-07-05T21:00:00Z'));
+  assert.equal(week(cutoff).to, cutoff);
+  assert.deepEqual(shift(Date.parse('2026-07-13T08:00:00Z')), shift(cutoff));
+});
+
+test('European daylight saving changes preserve local shift boundaries and rolling durations', () => {
+  for (const [id, winterEnd, summerEnd] of [
+    ['0530', '04:00:00', '03:00:00'], ['0002', '05:00:00', '04:00:00']
+  ]) {
+    const zone = api.findPlant(id).timeZone;
+    for (const [now, day, end] of [
+      ['2026-03-30T07:00:00Z', '2026-03-28', winterEnd],
+      ['2026-10-26T07:00:00Z', '2026-10-24', summerEnd]
+    ]) {
+      const shift = api.resolveKpiWindow('lastShift', zone, Date.parse(now));
+      assert.equal(shift.to, Date.parse(day + 'T' + end + 'Z'));
+      assert.equal(shift.to - shift.from, 8 * 3600000);
+    }
+    for (const now of ['2026-03-29T01:30:00Z', '2026-10-25T01:30:00Z']) {
+      for (const [mode, hours] of [['lastHour', 1], ['last8h', 8]]) {
+        const window = api.resolveKpiWindow(mode, zone, Date.parse(now));
+        assert.equal(window.to, Date.parse(now));
+        assert.equal(window.to - window.from, hours * 3600000);
+      }
+    }
+  }
+});
+
+test('repeated local times at the end of daylight saving have distinct offsets', () => {
+  const window = api.resolveKpiWindow('lastHour', 'Europe/Sofia', Date.parse('2026-10-25T01:30:00Z'));
+  assert.equal(window.label, '2026-10-25 03:30 (UTC+3:00) – 2026-10-25 03:30 (UTC+2:00)');
 });

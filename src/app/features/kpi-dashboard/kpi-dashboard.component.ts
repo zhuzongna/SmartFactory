@@ -8,10 +8,10 @@ import {
   DEFAULT_KPI_THRESHOLDS,
   KpiState,
   KpiThresholds,
-  formatClock,
   formatInteger,
   kpiState
 } from '../../core/utils/kpi-format';
+import { formatPlantClock } from '../../core/utils/plant-time';
 import { KpiViewMode, KpiWindow, resolveKpiWindow } from '../../core/utils/shift-time';
 import { SupportService, SupportRequest, SupportPriority } from '../../core/services/support.service';
 /** Everything one line-card shows, kept per station. */
@@ -272,9 +272,10 @@ export class KpiDashboardComponent implements OnInit, OnDestroy {
     this.error.set(null);
 
     const requestedMode = this.viewMode();
+    const timeZone = this.plantContext.plant().timeZone;
 
     try {
-      const window = resolveKpiWindow(requestedMode);
+      const window = resolveKpiWindow(requestedMode, timeZone);
       this.windowLabel.set(window.label);
 
       const results = await Promise.allSettled(
@@ -297,7 +298,7 @@ export class KpiDashboardComponent implements OnInit, OnDestroy {
       }
 
       if (succeeded > 0) {
-        this.lastUpdated.set(formatClock(Date.now()));
+        this.lastUpdated.set(formatPlantClock(Date.now(), timeZone));
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);

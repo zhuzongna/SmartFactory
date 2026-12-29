@@ -134,6 +134,8 @@
        an empty row. Suppressed for an unconfigured plant. -->
   @if (blockedReason() === null) {
   <p class="page-foot">
+    <span>{{ plantContext.plant().name }} local time ({{ plantContext.plant().timeZone }})</span>
+    <span class="page-foot__sep" aria-hidden="true">·</span>
     <span>{{ windowLabel() }}</span>
     <span class="page-foot__sep" aria-hidden="true">·</span>
     <span>Updated {{ lastUpdated() }}</span>
