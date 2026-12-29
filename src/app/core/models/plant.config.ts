@@ -33,10 +33,6 @@ const JINAN_ICT_STATIONS: DashboardStation[] = [
     number: '048001800001'
   },
   {
-    label: 'ICT 2',
-    number: '048001800002'
-  },
-  {
     label: 'TRI ICT 3',
     number: '048001800003'
   }
