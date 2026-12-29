@@ -31,7 +31,7 @@ await build({
 const api = await import('../.angular/isolation.mjs');
 const { of, Subject } = await import('rxjs');
 
-function setup(id = '0480') {
+function setup(id = '0480', returnCodes = {}) {
   const cache = new Map();
   globalThis.localStorage = {
     getItem: key => cache.get(key) ?? null,
@@ -54,7 +54,7 @@ function setup(id = '0480') {
         logins.push(login);
         return login;
       }
-      return of({ result: { return_value: 0 } });
+      return of({ result: { return_value: returnCodes[url.split('/').pop()] ?? 0 } });
     }
   };
   const injector = api.Injector.create({ providers: [
@@ -193,4 +193,34 @@ test('late material lookup for the previous order cannot overwrite the new BOM',
   assert.deepEqual(form.pcbSerials(), ['S3']);
   assert.equal(form.resolving(), false);
   assert.equal(form.resolveError(), null);
+});
+
+test('an existing assignment goes directly to PCB verification without unbinding or retrying', async () => {
+  const { merge, calls, login } = setup('0480', { trAssignSerialNumberForProductOrWorkOrder: -206 });
+  const pending = merge.runMerge({ workOrder: 'WO', productLabel: 'P', pcbSerials: ['PCB'] });
+  login(0, 'test');
+  const result = await pending;
+  assert.equal(result.success, true);
+  assert.equal(result.steps[1].returnValue, -206);
+  assert.equal(result.steps[1].alreadyAssigned, true);
+  assert.equal(result.steps[1].success, true);
+  assert.deepEqual(calls.map(call => call.url.split('/').pop()), [
+    'regLogin', 'trActivateWorkOrder', 'trAssignSerialNumberForProductOrWorkOrder',
+    'trVerifyMerge', 'trMergeParts', 'trUploadState'
+  ]);
+});
+
+test('only the initial assignment accepts -206, and a failed verification stops the run', async () => {
+  const { merge, calls, login } = setup('0480', {
+    trAssignSerialNumberForProductOrWorkOrder: -206,
+    trVerifyMerge: -206
+  });
+  const pending = merge.runMerge({ workOrder: 'WO', productLabel: 'P', pcbSerials: ['PCB'] });
+  login(0, 'test');
+  const result = await pending;
+  assert.equal(result.success, false);
+  assert.equal(result.failedStep, 3);
+  assert.equal(result.steps[2].action, 'trVerifyMerge');
+  assert.equal(result.steps[2].success, false);
+  assert.ok(calls.every(call => !/trMergeParts|trUploadState|trRemoveSerialNumberFromOrder/.test(call.url)));
 });

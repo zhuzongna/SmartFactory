@@ -768,21 +768,6 @@ export interface MergePartsRequestBody {
 }
 
 /**
- * trRemoveSerialNumberFromOrder — used ONLY to clear a STALE product-label
- * assignment: when trAssignSerialNumberForProductOrWorkOrder returns -206
- * ("already assigned to this work order"), the label is removed here and the
- * assignment is retried. This mirrors the MPA reference JS remove+retry flow.
- *
- * Only the serial number is removed — workOrderNumber is deliberately NOT in
- * the payload (the reference code notes the MES payload has no such field).
- */
-export interface MergeRemoveRequestBody {
-  sessionContext: SessionContext;
-  stationNumber: string;
-  removeSerialNumberKeys: Array<{ key: string; value: string }>;
-}
-
-/**
  * trUploadState — the FINAL step, for the PRODUCT LABEL only. No state upload
  * is performed for individual PCBs (MPA reference rule).
  *
@@ -824,14 +809,10 @@ export interface MergeStep {
   /** iTAC return_value. */
   returnValue: number;
   success: boolean;
-  /** Resolved MES error text when returnValue != 0, else ''. */
+  /** Resolved MES error text for failed steps. */
   errorText: string;
-  /**
-   * True for the -206 probe on the assign step, whose non-zero result is
-   * EXPECTED and triggers a remove + re-assign. Shown as a neutral "Retry"
-   * state (not a red "Failed"), since the flow is designed to continue past it.
-   */
-  retry?: boolean;
+  /** The label was already assigned to this work order (iTAC -206). */
+  alreadyAssigned?: boolean;
 }
 
 /** Inputs to one Merge Client Execute (one form submission). */

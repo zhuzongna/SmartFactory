@@ -78,8 +78,7 @@
       border-color: var(--color-danger-border);
     }
 
-    /* -206 probe: expected, triggers remove + re-assign — not a real failure. */
-    &--retry {
+    &--assigned {
       color: var(--color-warning);
       background: var(--color-warning-bg);
       border-color: var(--color-warning-border);

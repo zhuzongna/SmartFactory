@@ -109,7 +109,7 @@
         </thead>
         <tbody>
           @for (step of run.steps; track step.index) {
-          <tr [class.result-card__failed-row]="!step.success && !step.retry">
+          <tr [class.result-card__failed-row]="!step.success">
             <td>{{ step.index }}</td>
             <td>{{ step.action }}</td>
             <td>{{ step.description }} — {{ step.subject }}</td>
@@ -117,11 +117,11 @@
             <td>
               <span
                 class="result-card__status"
-                [class.result-card__status--ok]="step.success"
-                [class.result-card__status--fail]="!step.success && !step.retry"
-                [class.result-card__status--retry]="step.retry"
+                [class.result-card__status--ok]="step.success && !step.alreadyAssigned"
+                [class.result-card__status--fail]="!step.success"
+                [class.result-card__status--assigned]="step.alreadyAssigned"
               >
-                {{ step.retry ? 'Retry' : (step.success ? 'Success' : 'Failed') }}
+                {{ step.alreadyAssigned ? 'Already assigned to this work order' : (step.success ? 'Success' : 'Failed') }}
               </span>
             </td>
             <td>{{ step.errorText || '—' }}</td>

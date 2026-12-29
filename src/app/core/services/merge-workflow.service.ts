@@ -5,7 +5,6 @@ import {
   MERGE_STATION_NUMBER,
   MergeActionResponse,
   MergeAssignMasterRequestBody,
-  MergeRemoveRequestBody,
   MergeVerifyRequestBody,
   MergePartsRequestBody,
   MergeUploadStateRequestBody,
@@ -59,8 +58,7 @@ export class MergeWorkflowService {
    * Registers the PRODUCT LABEL on the activated work order. partNumber and
    * bomVersion are the literal "-1" strings from the MPA reference JS; the
    * empty serialNumberArray is intentional — PCBs are attached by the later
-   * verify + merge steps, not here. A -206 result is handled by the caller
-   * (remove stale label + re-assign), not inside this method.
+   * verify + merge steps.
    */
   async mergeAssignMasterLabel(workOrder: string, productLabel: string): Promise<number> {
     const sessionContext = await this.http.testSession();
@@ -78,29 +76,6 @@ export class MergeWorkflowService {
     };
     const response = await this.http.postTest<MergeActionResponse>(
       'trAssignSerialNumberForProductOrWorkOrder',
-      body
-    );
-    return response?.result?.return_value ?? -1;
-  }
-
-  /**
-   * trRemoveSerialNumberFromOrder — TEST iTAC only. Called ONLY in the assign
-   * step's -206 recovery: a stale PRODUCT LABEL left on the work order from a
-   * previous run must be removed before the label can be assigned again.
-   * Only a SERIAL_NUMBER key is sent — the reference call carries no
-   * workOrderNumber, so neither do we.
-   */
-  async mergeRemoveSerialNumber(productLabel: string): Promise<number> {
-    const sessionContext = await this.http.testSession();
-    const body: MergeRemoveRequestBody = {
-      sessionContext,
-      stationNumber: MERGE_STATION_NUMBER,
-      removeSerialNumberKeys: [
-        { key: 'SERIAL_NUMBER', value: String(productLabel) }
-      ]
-    };
-    const response = await this.http.postTest<MergeActionResponse>(
-      'trRemoveSerialNumberFromOrder',
       body
     );
     return response?.result?.return_value ?? -1;
@@ -182,36 +157,25 @@ export class MergeWorkflowService {
    *     Verify → Merge →
    *   Upload product label state.
    *
-   * EXCEPTION — the assign step ONLY: a -206 ("serial number already assigned
-   * to this work order") means a STALE label is left over from a previous run.
-   * Per user decision it is NOT fatal: we remove the stale label
-   * (trRemoveSerialNumberFromOrder) and re-assign, mirroring the MPA reference
-   * JS. Every other step still stops the run on ANY nonzero return_value, so
-   * the table shows exactly where the flow stopped.
+   * Only the initial assignment accepts -206. The label already belongs to
+   * this work order, so keep the binding and proceed to PCB verification.
    */
   async runMerge(params: MergeRunParams): Promise<MergeRunResult> {
     const steps: MergeStep[] = [];
     let index = 0;
 
     const stop = (): MergeRunResult => {
-      // Skip the -206 probe: it is an expected "Retry" row, not the failure
-      // that actually stopped the flow (which is the first REAL failure).
-      const failed = steps.find((step) => !step.success && !step.retry);
+      const failed = steps.find(step => !step.success);
       return { success: false, steps, failedStep: failed?.index ?? null };
     };
-
-    interface StepOutcome {
-      returnValue: number;
-      success: boolean;
-    }
 
     const runStep = async (
       action: string,
       description: string,
       subject: string,
       invoke: () => Promise<number>,
-      options: { retryOn?: number[] } = {}
-    ): Promise<StepOutcome> => {
+      allowExistingAssignment = false
+    ): Promise<boolean> => {
       index += 1;
       let returnValue: number;
       try {
@@ -228,14 +192,15 @@ export class MergeWorkflowService {
           success: false,
           errorText: error instanceof Error ? error.message : String(error)
         });
-        return { returnValue: -1, success: false };
+        return false;
       }
 
-      const success = returnValue === 0;
+      const alreadyAssigned = allowExistingAssignment && returnValue === -206;
+      const success = returnValue === 0 || alreadyAssigned;
       let errorText = '';
       if (!success) {
         // MES error text is a nice-to-have; a failed lookup must not mask the
-        // original return code. The -206 probe gets a clearer UI label too.
+        // original return code.
         try {
           errorText = await this.errors.getErrorTextTest(returnValue);
         } catch {
@@ -243,51 +208,32 @@ export class MergeWorkflowService {
         }
       }
 
-      const isRetry = options.retryOn?.includes(returnValue) ?? false;
       steps.push({
         index,
         action,
-        description: isRetry ? `${description} (already assigned — retry)` : description,
+        description,
         subject,
         returnValue,
         success,
         errorText,
-        ...(isRetry ? { retry: true } : {})
+        ...(alreadyAssigned ? { alreadyAssigned: true } : {})
       });
-      return { returnValue, success };
+      return success;
     };
 
     if (!(await runStep('trActivateWorkOrder', 'Activate work order', params.workOrder,
-      () => this.mergeActivateWorkOrder(params.workOrder))).success) {
+      () => this.mergeActivateWorkOrder(params.workOrder)))) {
       return stop();
     }
 
-    // Assign step — the ONLY step that tolerates a nonzero code (-206).
-    const assign = await runStep(
+    const assigned = await runStep(
       'trAssignSerialNumberForProductOrWorkOrder',
       'Assign product label',
       params.productLabel,
       () => this.mergeAssignMasterLabel(params.workOrder, params.productLabel),
-      { retryOn: [-206] }
+      true
     );
-    if (!assign.success) {
-      if (assign.returnValue === -206) {
-        // Stale label from a prior run: clear it, then assign again.
-        if (!(await runStep('trRemoveSerialNumberFromOrder', 'Remove stale label assignment',
-          params.productLabel,
-          () => this.mergeRemoveSerialNumber(params.productLabel))).success) {
-          return stop();
-        }
-        if (!(await runStep('trAssignSerialNumberForProductOrWorkOrder',
-          'Re-assign product label after cleanup',
-          params.productLabel,
-          () => this.mergeAssignMasterLabel(params.workOrder, params.productLabel))).success) {
-          return stop();
-        }
-      } else {
-        return stop();
-      }
-    }
+    if (!assigned) return stop();
 
     // Each slave PCB is verified then merged, in scan order. Count and order
     // are driven by the dynamic field list (BOM / ATTRIBUTE_1 = 1).
@@ -299,16 +245,16 @@ export class MergeWorkflowService {
       const serial = pcbs[i];
       const label = `${i + 1}${ordinalSuffix(i + 1)} PCB`;
       if (!(await runStep('trVerifyMerge', `Verify ${label}`, serial,
-        () => this.mergeVerify(params.productLabel, serial))).success) {
+        () => this.mergeVerify(params.productLabel, serial)))) {
         return stop();
       }
       if (!(await runStep('trMergeParts', `Merge ${label}`, serial,
-        () => this.mergeParts(params.productLabel, serial))).success) {
+        () => this.mergeParts(params.productLabel, serial)))) {
         return stop();
       }
     }
     if (!(await runStep('trUploadState', 'Upload product label state', params.productLabel,
-      () => this.mergeUploadState(params.productLabel))).success) {
+      () => this.mergeUploadState(params.productLabel)))) {
       return stop();
     }
 
