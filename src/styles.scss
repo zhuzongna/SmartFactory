@@ -377,6 +377,12 @@ th {
   pointer-events: none;
 }
 
+/* Keep the serial input and view switch unobstructed after a scan. */
+app-root:has(app-serial-check) .toast-container {
+  top: auto;
+  bottom: 1.25rem;
+}
+
 .toast {
   pointer-events: auto;
   display: flex;

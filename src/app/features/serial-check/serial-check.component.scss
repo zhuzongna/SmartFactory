@@ -2,33 +2,69 @@
    Shared card, toolbar, field, button, message, and table styles
    live in global styles.scss. */
 
-.toolbar .field {
-  flex: 1;
-  min-width: 16rem;
+.toolbar {
+  gap: 0.75rem;
+  .field { flex: 1 1 18rem; min-width: 0; }
+  .field__control { height: 2.625rem; font-size: 1rem; }
+}
+
+.view-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 0.1875rem;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+
+  button {
+    min-height: 2.125rem;
+    padding: 0 1rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--color-text);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+
+    &:hover:not(:disabled) { background: var(--color-primary-soft); }
+    &[aria-pressed='true'] { background: var(--color-primary-active); color: white; }
+    &:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+    &:disabled { cursor: default; }
+  }
 }
 
 .info-card {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem 10rem;
-  padding: 1rem;
-  margin-bottom: 1rem;
+  display: grid;
+  grid-template-columns: 1.6fr 1fr 1fr 0.6fr;
+  gap: 0.875rem 1.25rem;
+  padding: 1rem 1.25rem;
+  margin: 0 0 1rem;
+  border-left: 4px solid var(--color-primary);
 }
 
 .info-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.25rem;
-  font-size: var(--font-size-body);
-  text-align: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  dt { color: var(--color-shell-muted); font-size: var(--font-size-label); font-weight: 700; }
+  dd { margin: 0.25rem 0 0; font-size: 1rem; font-weight: 600; }
+  &--serial dd { font-size: 1.125rem; font-weight: 700; color: var(--color-primary-active); }
+  &--reference { grid-column: 1; }
+  &--description { grid-column: 1 / -1; }
+  &--reference + &--description { grid-column: 2 / -1; }
+  &--description dd { font-size: var(--font-size-body); font-weight: 400; }
+}
 
-  &__label {
-    color: var(--color-text-muted);
-    font-size: var(--font-size-label);
-    font-weight: 700;
-    letter-spacing: 0.02em;
-  }
+@media (max-width: 62rem) {
+  .info-card { grid-template-columns: 1fr 1fr 0.5fr; }
+  .info-item--serial, .info-item--reference { grid-column: 1 / -1; }
+  .info-item--reference + .info-item--description { grid-column: 1 / -1; }
+}
+
+@media (max-width: 44rem) {
+  .view-switch { width: 100%; }
+  .view-switch button { padding: 0 0.5rem; }
+  .info-card { grid-template-columns: minmax(0, 1fr); }
 }
 
 .table-card {
@@ -141,7 +177,7 @@
   }
 }
 
-/* Panel Info metadata line (panel ref · part · work order · qty). */
+/* Panel Info loading message. */
 .panel-meta {
   margin: 0 0 0.75rem;
   font-size: var(--font-size-body);

@@ -168,8 +168,8 @@ interface PanelRow {
 interface PanelView {
   /** SerialNumberPos 1 — the panel reference (= first PCB's serial). */
   panelRef: string;
-  /** Set when the scanned serial was a member, not the reference. */
-  scannedMemberOf: string | null;
+  /** The submitted serial may be a panel member or the reference itself. */
+  serialNumber: string;
   partNumber: string;
   partDesc: string;
   workOrderNumber: string;
@@ -747,11 +747,15 @@ export class SerialCheckComponent implements OnInit {
       return;
     }
     this.serialNumber.set(serial);
+    this.onScanEnter();
+  }
+
+  onScanEnter(): void {
     if (this.isPanelPage) {
-      this.panelInfo();
-    } else {
-      this.search();
+      if (!this.panelLoading()) void this.panelInfo();
+      return;
     }
+    void this.search();
   }
 
   /**
@@ -901,9 +905,7 @@ export class SerialCheckComponent implements OnInit {
 
       this.panelResult.set({
         panelRef,
-        // Scanned a member instead of the ref? Say so — the -203 case above
-        // resolved it silently and the operator should see which panel this is.
-        scannedMemberOf: serialNumber === panelRef ? null : panelRef,
+        serialNumber,
         partNumber: firstOk?.partNumber ?? '',
         partDesc: firstOk?.partDesc ?? '',
         workOrderNumber: firstOk?.workOrderNumber ?? '',

@@ -234,12 +234,12 @@ test('only the initial assignment accepts -206, and a failed verification stops 
   assert.ok(calls.every(call => !/trMergeParts|trUploadState|trRemoveSerialNumberFromOrder/.test(call.url)));
 });
 
-function serialPage(t, serialApi) {
+function serialPage(t, serialApi, path = 'serial') {
   const previousWindow = globalThis.window;
   globalThis.window = { location: { search: '?plant=0480' } };
   const notifications = [];
   const injector = api.Injector.create({ providers: [
-    { provide: api.ActivatedRoute, useValue: { snapshot: { routeConfig: { path: 'serial' } } } },
+    { provide: api.ActivatedRoute, useValue: { snapshot: { routeConfig: { path } } } },
     { provide: api.Router, useValue: { navigate: async () => true } },
     { provide: api.PlantContextService, useValue: {
       unknownPlant: () => false, resolution: () => ({ plant: api.findPlant('0480') })
@@ -445,4 +445,26 @@ test('European daylight saving changes preserve local shift boundaries and rolli
 test('repeated local times at the end of daylight saving have distinct offsets', () => {
   const window = api.resolveKpiWindow('lastHour', 'Europe/Sofia', Date.parse('2026-10-25T01:30:00Z'));
   assert.equal(window.label, '2026-10-25 03:30 (UTC+3:00) – 2026-10-25 03:30 (UTC+2:00)');
+});
+
+test('Panel Info scans preserve both the submitted member and its panel reference', async t => {
+  const calls = [];
+  const { page } = serialPage(t, {
+    getPanelMembers: async serial => {
+      calls.push(serial);
+      return { returnValue: -203, members: [
+        { serialNumber: 'PANEL-1', serialNumberPos: 1 },
+        { serialNumber: 'MEMBER-2', serialNumberPos: 2 }
+      ] };
+    },
+    getPanelPcbHistory: async serial => ({ ...serialHistory(serial), bookingRows: [] })
+  }, 'serial/panel');
+  page.serialNumber.set(' MEMBER-2 ');
+  page.onScanEnter();
+  await new Promise(resolve => setImmediate(resolve));
+  page.serialNumber.set('NEW');
+  assert.deepEqual(calls, ['MEMBER-2']);
+  assert.equal(page.panelResult().serialNumber, 'MEMBER-2');
+  assert.equal(page.panelResult().panelRef, 'PANEL-1');
+  assert.equal(page.result(), null);
 });

@@ -18,20 +18,20 @@
   <section class="card toolbar">
     <label class="field">
       <span class="field__label">Serial Number</span>
-      <input class="field__control" type="text" placeholder="Scan or enter a serial number" [(ngModel)]="serialNumber"
-        [disabled]="blockedReason() !== null" (keyup.enter)="search()" />
+      <input class="field__control" type="text" placeholder="Scan or enter a serial number"
+        autocomplete="off" spellcheck="false" [(ngModel)]="serialNumber"
+        [disabled]="blockedReason() !== null" (keyup.enter)="onScanEnter()" />
     </label>
-    <!-- The two buttons are the two PAGE switches: Execute shows the Execute
-         page, Panel Info jumps to the Panel Info page (each button re-runs
-         its own query when already on that page). -->
-    <button class="button button--primary" type="button" (click)="onExecute()"
-      [disabled]="loading() || blockedReason() !== null">
-      {{ loading() ? 'Loading…' : 'History' }}
-    </button>
-    <button class="button" type="button" (click)="onPanelInfo()"
-      [disabled]="panelLoading() || blockedReason() !== null">
-      {{ panelLoading() ? 'Loading…' : 'Panel Info' }}
-    </button>
+    <div class="view-switch" role="group" aria-label="Serial number view">
+      <button type="button" [attr.aria-pressed]="!isPanelPage" (click)="onExecute()"
+        [disabled]="loading() || blockedReason() !== null">
+        {{ loading() ? 'Loading…' : 'History' }}
+      </button>
+      <button type="button" [attr.aria-pressed]="isPanelPage" (click)="onPanelInfo()"
+        [disabled]="panelLoading() || blockedReason() !== null">
+        {{ panelLoading() ? 'Loading…' : 'Panel Info' }}
+      </button>
+    </div>
   </section>
 
   @if (error()) {
@@ -46,17 +46,41 @@
   </section>
   }
 
-  <!-- Execute page content (/serial) — hidden on the Panel Info page. -->
+  @let panel = panelResult();
+  @let summary = isPanelPage ? panel : result();
+  @if (summary) {
+  <dl class="card info-card" aria-label="Product summary">
+    <div class="info-item info-item--serial">
+      <dt>Serial Number</dt>
+      <dd>{{ summary.serialNumber }}</dd>
+    </div>
+    <div class="info-item">
+      <dt>Part Number</dt>
+      <dd>{{ summary.partNumber || '—' }}</dd>
+    </div>
+    <div class="info-item">
+      <dt>Work Order</dt>
+      <dd>{{ summary.workOrderNumber || '—' }}</dd>
+    </div>
+    <div class="info-item">
+      <dt>Quantity</dt>
+      <dd>{{ summary.quantity || '—' }}</dd>
+    </div>
+    @if (panel && panel.panelRef !== summary.serialNumber) {
+    <div class="info-item info-item--reference">
+      <dt>Panel Reference</dt>
+      <dd>{{ panel.panelRef }}</dd>
+    </div>
+    }
+    <div class="info-item info-item--description">
+      <dt>Part Description</dt>
+      <dd>{{ summary.partDesc || '—' }}</dd>
+    </div>
+  </dl>
+  }
+
   @if (!isPanelPage) {
   @if (result(); as r) {
-  <section class="card info-card">
-    <div class="info-item"><span class="info-item__label">Serial Number</span><span>{{ r.serialNumber }}</span></div>
-    <div class="info-item"><span class="info-item__label">Part Number</span><span>{{ r.partNumber }}</span></div>
-    <div class="info-item"><span class="info-item__label">Part Description</span><span>{{ r.partDesc }}</span></div>
-    <div class="info-item"><span class="info-item__label">Work Order</span><span>{{ r.workOrderNumber }}</span></div>
-    <div class="info-item"><span class="info-item__label">Quantity</span><span>{{ r.quantity }}</span></div>
-  </section>
-
   @if (r.bookingRows.length) {
   <section class="card table-card">
     <h2 class="table-card__title">Booking History</h2>
@@ -328,13 +352,6 @@
       <h2 class="table-card__title">Panel Info</h2>
       <span class="table-card__count">{{ p.rows.length }} PCBs</span>
     </div>
-    <p class="panel-meta">
-      Panel <strong>{{ p.panelRef }}</strong>
-      @if (p.scannedMemberOf) {
-      — scanned serial is a member of this panel
-      }
-      · Part {{ p.partNumber }} {{ p.partDesc }} · Work order {{ p.workOrderNumber }} · Qty {{ p.quantity }}
-    </p>
     <div class="table-wrap">
       <table>
         <thead>
