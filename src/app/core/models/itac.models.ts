@@ -50,7 +50,7 @@ export interface KpiResponse {
      * iTAC returns these as STRINGS ("100.0", "0.0", "0"), not numbers.
      * Normalisation happens once in KpiApiService.getKpi().
      */
-    performanceIndicatorResultValues?: (string | number)[];
+    performanceIndicatorResultValues?: (string | number | null)[];
   };
 }
 
@@ -78,16 +78,16 @@ export const KPI_INDEX = {
   quantityTotal: 7
 } as const;
 
-/** Maps the flat iTAC result array into a frontend-friendly object. */
+/** A missing or invalid measurement is null. Zero is a valid measurement. */
 export interface KpiResult {
-  availability: number;
-  efficiency: number;
-  oee: number;
-  firstPassYield: number;
-  yieldRate: number;
-  quantityPass: number;
-  quantityPassFpy: number;
-  quantityTotal: number;
+  availability: number | null;
+  efficiency: number | null;
+  oee: number | null;
+  firstPassYield: number | null;
+  yieldRate: number | null;
+  quantityPass: number | null;
+  quantityPassFpy: number | null;
+  quantityTotal: number | null;
 }
 
 /** ================= Station conditions (mdcGetStationConditionsByFilter) ================= */

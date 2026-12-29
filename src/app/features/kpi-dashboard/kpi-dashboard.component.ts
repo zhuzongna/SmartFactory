@@ -42,6 +42,7 @@ interface KpiCell {
 
 /** What the template needs for one card, flattened from CardState. */
 interface CardView {
+  supportMetrics: Pick<SupportRequest, 'fpy' | 'yieldRate' | 'passCount' | 'firstPassCount' | 'totalCount'> | null;
   station: DashboardStation;
   loading: boolean;
   error: string | null;
@@ -403,7 +404,7 @@ export class KpiDashboardComponent implements OnInit, OnDestroy {
   }
   /** Open the confirmation dialog for a card whose FPY is below the green gate. */
   requestSupport(card: CardView): void {
-    if (this.supportSending()) {
+    if (this.supportSending() || !card.supportMetrics) {
       return;
     }
     this.supportNote.set('');
@@ -420,31 +421,20 @@ export class KpiDashboardComponent implements OnInit, OnDestroy {
   /** Actually POST the confirmed request. Guarded against double clicks. */
   confirmSupport(): void {
     const card = this.supportTarget();
-    if (card === null || this.supportSending()) {
+    if (!card?.supportMetrics || this.supportSending()) {
       return;
     }
 
     this.supportSending.set(true);
 
-    // Counts are formatted with thousands separators ("1,190") — strip them
-    // before parsing or 1,190 would silently become 1.
-    const count = (label: string): number => {
-      const cell = card.counts.find((item) => item.label === label);
-      return cell ? parseFloat(cell.display.replace(/,/g, '')) || 0 : 0;
-    };
-
     const body: SupportRequest = {
       line: card.station.label,
       station: card.station.number,
-      fpy: parseFloat(card.rates[0].display),   // FPY cell 的 display 如 "87.30"
+      ...card.supportMetrics,
       recipients: this.recipientsForPlant(),
       priority: this.supportPriority(),
       note: this.supportNote().trim() || undefined,
       requestedBy: 'operator',
-      yieldRate: parseFloat(card.rates[1].display) || 0,
-      passCount: count('Pass'),
-      firstPassCount: count('First pass'),
-      totalCount: count('Total'),
       kpiPeriod: this.viewMode(),
       condition: card.conditionDisplay || '(none)',
       product: card.productDisplay || '(none)'
@@ -477,19 +467,43 @@ export class KpiDashboardComponent implements OnInit, OnDestroy {
     this.cancelSupport();
   }
 
+  /** The support endpoint requires all five metrics as numbers. */
+  private supportMetrics(kpi: KpiResult | null): CardView['supportMetrics'] {
+    if (!kpi) return null;
+    const { firstPassYield, yieldRate, quantityPass, quantityPassFpy, quantityTotal } = kpi;
+    if (firstPassYield === null || yieldRate === null || quantityPass === null ||
+        quantityPassFpy === null || quantityTotal === null) {
+      return null;
+    }
+    return {
+      fpy: firstPassYield,
+      yieldRate,
+      passCount: quantityPass,
+      firstPassCount: quantityPassFpy,
+      totalCount: quantityTotal
+    };
+  }
+
   private buildCardView(station: DashboardStation, state: CardState | undefined): CardView {
     const card = state ?? KpiDashboardComponent.emptyCard();
     const kpi = card.kpi;
     const thresholds = this.thresholds();
-    const fpyState = kpi ? kpiState(kpi.quantityTotal, kpi.firstPassYield, thresholds) : 'idle';
-    const yieldPctState = kpi ? kpiState(kpi.quantityTotal, kpi.yieldRate, thresholds) : 'idle';
+    const rate = (label: string, value: number | null, accent = false): KpiCell => ({
+      label,
+      display: value === null ? '—' : value.toFixed(2),
+      unit: value === null ? '' : '%',
+      state: kpiState(kpi?.quantityTotal ?? null, value, thresholds),
+      accent
+    });
+    const fpy = rate('FPY', kpi?.firstPassYield ?? null, true);
 
     return {
       station,
+      supportMetrics: this.supportMetrics(kpi),
       loading: card.loading,
       error: card.error,
       hasData: kpi !== null,
-      headerState: fpyState,
+      headerState: fpy.state ?? 'idle',
       // No state feed configured (ICT 1): hide the line instead of claiming
       // "State unknown" about a machine nobody asked about.
       conditionDisplay: station.conditionStationNumber ? card.conditionText || 'State unknown' : '',
@@ -498,14 +512,11 @@ export class KpiDashboardComponent implements OnInit, OnDestroy {
       // Hero pair first (big numbers), compact count rows below. FPY is the
       // accent cell: its value takes the card's 50/90 colour; everything
       // else on the card is black per the type sheet.
-      rates: [
-        { label: 'FPY', display: kpi ? kpi.firstPassYield.toFixed(2) : '—', unit: '%', state: kpi ? fpyState : 'idle', accent: true },
-        { label: 'Yield', display: kpi ? kpi.yieldRate.toFixed(2) : '—', unit: '%', state: kpi ? yieldPctState : 'idle' }
-      ],
+      rates: [fpy, rate('Yield', kpi?.yieldRate ?? null)],
       counts: [
-        { label: 'Pass', display: kpi ? formatInteger(kpi.quantityPass) : '—', unit: '', state: null },
-        { label: 'First pass', display: kpi ? formatInteger(kpi.quantityPassFpy) : '—', unit: '', state: null },
-        { label: 'Total', display: kpi ? formatInteger(kpi.quantityTotal) : '—', unit: '', state: null }
+        { label: 'Pass', display: formatInteger(kpi?.quantityPass ?? null), unit: '', state: null },
+        { label: 'First pass', display: formatInteger(kpi?.quantityPassFpy ?? null), unit: '', state: null },
+        { label: 'Total', display: formatInteger(kpi?.quantityTotal ?? null), unit: '', state: null }
       ]
     };
   }

@@ -48,10 +48,9 @@ export class KpiApiService {
       throw new Error(`iTAC returned error code: ${String(rawReturn)}`);
     }
 
-    // iTAC sends every KPI as a string ("100.0", "0.0", "0"). Convert once here so
-    // every consumer downstream works with real numbers (toFixed, %, stroke-dasharray).
-    const values = response?.result?.performanceIndicatorResultValues ?? [];
-    const at = (index: number): number => this.toNumber(values[index]);
+    const rawValues = response?.result?.performanceIndicatorResultValues;
+    const values = Array.isArray(rawValues) ? rawValues : [];
+    const at = (index: number) => this.toNumber(values[index]);
 
     return {
       availability: at(KPI_INDEX.availability),
@@ -164,13 +163,10 @@ export class KpiApiService {
     return cell === undefined || cell === null ? '' : String(cell).trim();
   }
 
-  /**
-   * iTAC numeric fields arrive as strings ("100.0"). Anything the platform cannot
-   * parse (missing index, empty cell, garbage) becomes 0 rather than NaN, so the
-   * UI never renders "NaN%" or breaks a toFixed() call.
-   */
-  private toNumber(value: unknown): number {
+  private toNumber(value: unknown): number | null {
+    if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+    if (typeof value !== 'string' || value.trim() === '') return null;
     const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : 0;
+    return Number.isFinite(parsed) ? parsed : null;
   }
 }

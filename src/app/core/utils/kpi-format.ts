@@ -37,14 +37,14 @@ export const DEFAULT_KPI_THRESHOLDS: KpiThresholds = { green: 90, red: 50 };
  * @param thresholds site gates; defaults to the unified 50 / 90 bands
  */
 export function kpiState(
-  total: number,
-  valuePct: number,
+  total: number | null,
+  valuePct: number | null,
   thresholds: KpiThresholds = DEFAULT_KPI_THRESHOLDS
 ): KpiState {
-  if (!Number.isFinite(total) || total <= 0) {
+  if (total === null || !Number.isFinite(total) || total <= 0) {
     return 'idle';
   }
-  if (!Number.isFinite(valuePct)) {
+  if (valuePct === null || !Number.isFinite(valuePct)) {
     return 'idle';
   }
   if (valuePct >= thresholds.green) {
@@ -62,9 +62,9 @@ export function kpiState(
  */
 const integerFormatter = new Intl.NumberFormat('en-US');
 
-/** 1190 -> "1,190"; anything non-finite -> "—". */
-export function formatInteger(value: number): string {
-  return Number.isFinite(value) ? integerFormatter.format(Math.round(value)) : '—';
+/** 1190 -> "1,190"; missing or non-finite values -> "—". */
+export function formatInteger(value: number | null): string {
+  return value !== null && Number.isFinite(value) ? integerFormatter.format(Math.round(value)) : '—';
 }
 
 /**

@@ -112,13 +112,16 @@
       <div class="line-card__support">
         <!-- Actions only make sense on the live "last hour" window: by the
              time an 8h / shift / week window is already bad, it is too late. -->
-        <button class="button" type="button" (click)="requestSupport(card)">
+        <button class="button" type="button" [disabled]="!card.supportMetrics" (click)="requestSupport(card)">
           Request support
         </button>
         <button class="button" type="button" title="Not implemented yet">
           Start acceptance
         </button>
       </div>
+      @if (!card.supportMetrics) {
+      <p class="line-card__note">Support requests require all five KPI values.</p>
+      }
       }
     </article>
     }

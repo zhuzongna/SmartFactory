@@ -15,6 +15,9 @@ await build({
       export { ToastService } from './src/app/core/ui/toast.service';
       export { ActivatedRoute, Router } from '@angular/router';
       export { SERIAL_BOOKING_REQUEST_KEYS } from './src/app/core/models/itac.models';
+      export { KpiDashboardComponent } from './src/app/features/kpi-dashboard/kpi-dashboard.component';
+      export { KpiApiService } from './src/app/core/services/kpi-api.service';
+      export { SupportService } from './src/app/core/services/support.service';
       export { BomApiService } from './src/app/core/services/bom-api.service';
       export { HttpClient } from '@angular/common/http';
       export { PlantContextService } from './src/app/core/services/plant-context.service';
@@ -310,4 +313,69 @@ test('late history responses and errors cannot replace a newer scan or its loadi
   assert.equal(page.result().workOrderNumber, 'WO-C');
   assert.equal(page.loading(), false);
   assert.deepEqual(notifications, ['C']);
+});
+
+async function kpiCard(t, values) {
+  const requests = [];
+  const plant = {
+    id: '0480',
+    stationGroups: [{ key: 'aoi', stations: [{ number: '123', label: 'Line 1' }] }]
+  };
+  const http = {
+    plantSession: async () => ({ sessionContext: {} }),
+    post: async (_, action) => ({
+      result: {
+        return_value: 0,
+        performanceIndicatorResultValues: action === 'mdcGetKeyPerformanceIndicators' ? values : []
+      }
+    })
+  };
+  const injector = api.Injector.create({ providers: [
+    { provide: api.PlantContextService, useValue: {
+      plant: () => plant, unknownPlant: () => false, notConfigured: () => false
+    } },
+    { provide: api.ItacHttpService, useValue: http },
+    { provide: api.ToastService, useValue: { success() {}, error() {} } },
+    { provide: api.SupportService, useValue: {
+      requestSupport: body => {
+        requests.push(body);
+        return of({ requestId: 'test' });
+      }
+    } },
+    api.KpiApiService
+  ] });
+  t.after(() => injector.destroy());
+  const page = api.runInInjectionContext(injector, () => new api.KpiDashboardComponent());
+  await page.refreshAll();
+  return { page, card: page.cardViews()[0], requests };
+}
+
+test('missing or malformed KPIs stay neutral while available metrics remain visible', async t => {
+  const { card } = await kpiCard(t, [null, '', 'bad', '  ', '98.75', null, '0', '1250']);
+  assert.equal(card.headerState, 'idle');
+  assert.deepEqual(card.rates.map(cell => cell.display + cell.unit), ['—', '98.75%']);
+  assert.deepEqual(card.counts.map(cell => cell.display), ['—', '0', '1,250']);
+  const { card: short } = await kpiCard(t, [0, 0, 0, '45', '50', 1, 0]);
+  assert.equal(short.headerState, 'idle');
+  assert.equal(short.counts[2].display, '—');
+});
+
+test('a real zero FPY with production stays red and support receives unrounded values', async t => {
+  const { page, card, requests } = await kpiCard(t, [0, 0, 0, '0.0', '87.3456', '1190', 0, 1400]);
+  assert.equal(card.headerState, 'danger');
+  assert.deepEqual(card.rates.map(cell => cell.display + cell.unit), ['0.00%', '87.35%']);
+  page.requestSupport(card);
+  page.confirmSupport();
+  assert.equal(requests.length, 1);
+  const { fpy, yieldRate, passCount, firstPassCount, totalCount } = requests[0];
+  assert.deepEqual([fpy, yieldRate, passCount, firstPassCount, totalCount], [0, 87.3456, 1190, 0, 1400]);
+});
+
+test('an incomplete KPI snapshot cannot send a support request with fabricated zeroes', async t => {
+  const { page, card, requests } = await kpiCard(t, [0, 0, 0, '42.5', 'invalid', 5, 4, 10]);
+  assert.equal(card.headerState, 'danger');
+  assert.equal(card.supportMetrics, null);
+  page.requestSupport(card);
+  page.confirmSupport();
+  assert.equal(requests.length, 0);
 });
