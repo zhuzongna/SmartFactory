@@ -8,7 +8,9 @@ await build({
   stdin: {
     contents: `
       import '@angular/compiler';
-      export { Injector, signal } from '@angular/core';
+      export { Injector, signal, runInInjectionContext } from '@angular/core';
+      export { MergeClientComponent } from './src/app/features/merge-client/merge-client.component';
+      export { BomApiService } from './src/app/core/services/bom-api.service';
       export { HttpClient } from '@angular/common/http';
       export { PlantContextService } from './src/app/core/services/plant-context.service';
       export { findPlant } from './src/app/core/models/plant.config';
@@ -127,4 +129,68 @@ test('manual booking and merge use the test endpoint and full test session', asy
   assert.ok(calls.every(call => call.url.startsWith('/mes-test/')));
   assert.equal(calls.filter(call => call.url.endsWith('/regLogin')).length, 1);
   assert.equal(calls[1].body.sessionContext.persId, '7');
+});
+
+function mergeForm(bom) {
+  const runs = [];
+  const injector = api.Injector.create({ providers: [
+    { provide: api.BomApiService, useValue: bom },
+    { provide: api.MergeWorkflowService, useValue: {
+      runMerge: params => {
+        runs.push(params);
+        return { success: true, steps: [], failedStep: null };
+      }
+    } }
+  ] });
+  const form = api.runInInjectionContext(injector, () => new api.MergeClientComponent());
+  const enter = () => form.onWorkOrderEnter(new Event('keydown'), { focus() {}, select() {} });
+  return { form, runs, enter };
+}
+
+test('editing the order invalidates its scans and requires a fresh BOM before submission', async () => {
+  const { form, runs, enter } = mergeForm({
+    getBomPartNumbers: order => order === 'A' ? ['P1', 'P2'] : ['P3'],
+    getInHousePartNumbers: parts => parts
+  });
+  form.onWorkOrderChange(' A ');
+  await enter();
+  form.productLabel.set('label-A');
+  form.onPcbValueChange('S1', 0);
+  form.onPcbValueChange('S2', 1);
+  await form.execute();
+  assert.equal(runs[0].workOrder, 'A');
+  form.onWorkOrderChange('B');
+  assert.equal(form.result(), null);
+  assert.equal(form.productLabel(), '');
+  assert.deepEqual(form.pcbSerials(), []);
+  form.onWorkOrderChange('A');
+  await form.execute();
+  assert.equal(runs.length, 1);
+  form.onWorkOrderChange('B');
+  await enter();
+  form.productLabel.set('label-B');
+  form.onPcbValueChange('S3', 0);
+  form.onPcbValueChange('stale', 1);
+  await form.execute();
+  assert.deepEqual(runs[1], { workOrder: 'B', productLabel: 'label-B', pcbSerials: ['S3'] });
+});
+
+test('late material lookup for the previous order cannot overwrite the new BOM', async () => {
+  let finish;
+  const oldParts = new Promise(resolve => { finish = resolve; });
+  const { form, enter } = mergeForm({
+    getBomPartNumbers: order => [order],
+    getInHousePartNumbers: parts => parts[0] === 'A' ? oldParts : parts
+  });
+  form.onWorkOrderChange('A');
+  const pending = enter();
+  await Promise.resolve();
+  form.onWorkOrderChange('B');
+  await enter();
+  form.onPcbValueChange('S3', 0);
+  finish(['P1', 'P2']);
+  await pending;
+  assert.deepEqual(form.pcbSerials(), ['S3']);
+  assert.equal(form.resolving(), false);
+  assert.equal(form.resolveError(), null);
 });

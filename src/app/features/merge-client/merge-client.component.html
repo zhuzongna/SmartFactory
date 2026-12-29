@@ -18,8 +18,9 @@
         autocomplete="off"
         spellcheck="false"
         placeholder="Scan work order"
-        [(ngModel)]="workOrder"
-        [disabled]="loading() || resolving()"
+        [ngModel]="workOrder()"
+        (ngModelChange)="onWorkOrderChange($event)"
+        [disabled]="loading()"
         (keydown.enter)="onWorkOrderEnter($event, productLabelInput)"
       />
     </label>
@@ -35,13 +36,15 @@
         spellcheck="false"
         placeholder="Scan product label"
         [(ngModel)]="productLabel"
-        [disabled]="loading() || resolving()"
+        [disabled]="loading() || resolving() || !pcbSerials().length"
         (keydown.enter)="onProductLabelEnter($event, productLabelInput)"
       />
     </label>
 
     @if (resolving()) {
     <p class="field__hint">Reading work order BOM…</p>
+    } @else if (workOrder().trim() && !pcbSerials().length && !resolveError()) {
+    <p class="field__hint">Press Enter in the work order field to read its BOM.</p>
     }
 
     @if (resolveError()) {
