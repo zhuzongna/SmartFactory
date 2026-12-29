@@ -1,6 +1,7 @@
+import { ItacErrorService } from '../../core/services/itac-error.service';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ItacService } from '../../core/services/itac.service';
+import { BookingApiService } from '../../core/services/booking-api.service';
 import { ToastService } from '../../core/ui/toast.service';
 import type { SerialByRefParams, SerialByRefRow } from '../../core/models/itac.models';
 
@@ -21,7 +22,8 @@ import type { SerialByRefParams, SerialByRefRow } from '../../core/models/itac.m
   styleUrl: './serial-by-ref.component.scss'
 })
 export class SerialByRefComponent {
-  private readonly itac = inject(ItacService);
+  private readonly errors = inject(ItacErrorService);
+  private readonly itac = inject(BookingApiService);
   private readonly toast = inject(ToastService);
 
   readonly stationNumber = signal('');
@@ -66,7 +68,7 @@ export class SerialByRefComponent {
         this.error.set(
           result.returnValue === -203
             ? 'No panel members returned for that serial number.'
-            : await this.itac.getErrorTextTest(result.returnValue)
+            : await this.errors.getErrorTextTest(result.returnValue)
         );
         this.toast.error('Lookup failed', `${result.returnValue}`);
         return;
@@ -78,7 +80,7 @@ export class SerialByRefComponent {
         this.toast.warning('Lookup completed with a hint', `${result.rows.length} PCB(s) returned`);
       } else if (result.returnValue < 0) {
         // Some other error code — rows came back, but surface the error too.
-        this.error.set(await this.itac.getErrorTextTest(result.returnValue));
+        this.error.set(await this.errors.getErrorTextTest(result.returnValue));
         this.toast.error('Lookup returned an error', `return_value ${result.returnValue}`);
       } else {
         this.toast.success('Lookup complete', `${result.rows.length} PCB(s) returned`);

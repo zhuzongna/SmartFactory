@@ -1,5 +1,5 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { NavigationEnd, Router } from '@angular/router';
+import { NavigationEnd, Router, RoutesRecognized, NavigationCancel, NavigationError } from '@angular/router';
 import { filter } from 'rxjs';
 import { PlantProfile, PlantResolution } from '../models/plant.model';
 import { findPlant, getDefaultPlant, normalizePlantId } from '../models/plant.config';
@@ -68,10 +68,19 @@ export class PlantContextService {
     this.tracking = true;
 
     this.router.events
-      .pipe(filter((event) => event instanceof NavigationEnd))
-      // Query params do not always arrive on the root route's snapshot when a
-      // redirect has just happened, so re-read from the live router state.
-      .subscribe(() => this.resolutionSignal.set(this.readFromRouter()));
+      .pipe(filter((event) => event instanceof NavigationEnd || event instanceof RoutesRecognized ||
+        event instanceof NavigationCancel || event instanceof NavigationError))
+      // Set the target before the new page initializes and restore it on cancelled navigation.
+      .subscribe(event => {
+        const raw = event instanceof RoutesRecognized
+          ? event.state.root.queryParamMap.get(PLANT_PARAM) ?? ''
+          : this.readRawFromUrl();
+        this.syncPlant(raw);
+      });
+  }
+
+  private syncPlant(raw: string): void {
+    if (raw !== this.resolutionSignal().raw) this.resolutionSignal.set(this.readFromRouter(raw));
   }
 
   /**
@@ -84,11 +93,10 @@ export class PlantContextService {
    * and quietly show Jinan. `location.search` is the browser's own truth and
    * is available immediately.
    */
-  private readFromRouter(): PlantResolution {
-    const raw = this.readRawFromUrl();
+  private readFromRouter(raw = this.readRawFromUrl()): PlantResolution {
     const id = normalizePlantId(raw);
 
-    if (raw.trim() === '') {
+    if (raw === '') {
       return { plant: getDefaultPlant(), raw: '', unknown: false };
     }
 

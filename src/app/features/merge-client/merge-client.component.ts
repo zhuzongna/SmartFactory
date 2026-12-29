@@ -1,3 +1,4 @@
+import { BomApiService } from '../../core/services/bom-api.service';
 import {
   AfterViewInit,
   Component,
@@ -10,7 +11,7 @@ import {
   signal
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ItacService } from '../../core/services/itac.service';
+import { MergeWorkflowService } from '../../core/services/merge-workflow.service';
 import type { MergeRunResult } from '../../core/models/itac.models';
 
 /**
@@ -31,7 +32,8 @@ import type { MergeRunResult } from '../../core/models/itac.models';
   styleUrl: './merge-client.component.scss'
 })
 export class MergeClientComponent implements AfterViewInit {
-  private readonly itac = inject(ItacService);
+  private readonly bom = inject(BomApiService);
+  private readonly itac = inject(MergeWorkflowService);
 
   @ViewChild('workOrderInput') private workOrderInput?: ElementRef<HTMLInputElement>;
   @ViewChild('productLabelInput') private productLabelInput?: ElementRef<HTMLInputElement>;
@@ -98,12 +100,12 @@ export class MergeClientComponent implements AfterViewInit {
     this.pcbSerials.set([]); // clear old fields immediately
 
     try {
-      const partNumbers = await this.itac.getBomPartNumbers(workOrder);
+      const partNumbers = await this.bom.getBomPartNumbers(workOrder);
       if (partNumbers.length === 0) {
         throw new Error('The work order BOM returned no part numbers.');
       }
 
-      const inHouseParts = await this.itac.getInHousePartNumbers(partNumbers);
+      const inHouseParts = await this.bom.getInHousePartNumbers(partNumbers);
       this.pcbSerials.set(new Array<string>(inHouseParts.length).fill(''));
       this.resolved.set(true);
       // A work order with zero in-house parts cannot be merged — surface it.

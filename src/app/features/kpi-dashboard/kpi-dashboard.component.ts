@@ -1,5 +1,5 @@
 import { Component, HostListener, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
-import { ItacService } from '../../core/services/itac.service';
+import { KpiApiService } from '../../core/services/kpi-api.service';
 import { PlantContextService } from '../../core/services/plant-context.service';
 import { ToastService } from '../../core/ui/toast.service';
 import { KpiResult, StationProduct } from '../../core/models/itac.models';
@@ -81,7 +81,7 @@ export class KpiDashboardComponent implements OnInit, OnDestroy {
   /** Legacy REFRESH_MS: a wall-mounted board has to keep itself current. */
   private static readonly REFRESH_MS = 15 * 60 * 1000;
 
-  private readonly itac = inject(ItacService);
+  private readonly itac = inject(KpiApiService);
   private readonly toast = inject(ToastService);
   readonly plantContext = inject(PlantContextService);
   private readonly support = inject(SupportService);

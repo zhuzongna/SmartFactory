@@ -1,7 +1,8 @@
+import { ItacErrorService } from '../../core/services/itac-error.service';
 import { Component, computed, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { ItacService } from '../../core/services/itac.service';
+import { SerialApiService } from '../../core/services/serial-api.service';
 import { PlantContextService } from '../../core/services/plant-context.service';
 import { ToastService } from '../../core/ui/toast.service';
 import {
@@ -220,7 +221,8 @@ interface FailureSlipRow {
   }
 })
 export class SerialCheckComponent implements OnInit {
-  private readonly itac = inject(ItacService);
+  private readonly errors = inject(ItacErrorService);
+  private readonly itac = inject(SerialApiService);
   private readonly toast = inject(ToastService);
   private readonly plantContext = inject(PlantContextService);
   private readonly router = inject(Router);
@@ -577,6 +579,7 @@ export class SerialCheckComponent implements OnInit {
     }
 
     try {
+      const target = this.plantContext.resolution();
       const result = await this.itac.getRepairHistory(row.stationNumber, this.serialNumber().trim());
       // iTAC often ignores stationNumber and returns the whole serial history.
       // Keep only the FAILED booking that belongs to the clicked Work step +
@@ -595,7 +598,7 @@ export class SerialCheckComponent implements OnInit {
       });
       this.repairResult.set({ ...result, rows: matchingRows });
       if (result.returnValue !== 0) {
-        const text = await this.itac.getErrorText(result.returnValue);
+        const text = await this.errors.getErrorText(result.returnValue, target);
         this.repairError.set(`iTAC returned ${result.returnValue}: ${text}`);
       }
     } catch (err) {
@@ -701,9 +704,10 @@ export class SerialCheckComponent implements OnInit {
     this.closeRepair();
 
     try {
+      const target = this.plantContext.resolution();
       const result = await this.itac.getSerialHistory(serialNumber);
       if (result.returnValue !== 0) {
-        const text = await this.itac.getErrorText(result.returnValue);
+        const text = await this.errors.getErrorText(result.returnValue, target);
         throw new Error(`iTAC returned ${result.returnValue}: ${text}`);
       }
       this.result.set(result);
@@ -821,12 +825,13 @@ export class SerialCheckComponent implements OnInit {
     this.closeRepair();
 
     try {
+      const target = this.plantContext.resolution();
       const members = await this.itac.getPanelMembers(serialNumber);
       // Non-empty array wins over the error code: querying a MEMBER serial
       // answers -203 yet returns the full panel (confirmed on the live API).
       if (members.members.length === 0) {
         const text = members.returnValue !== 0
-          ? await this.itac.getErrorText(members.returnValue)
+          ? await this.errors.getErrorText(members.returnValue, target)
           : 'no serial numbers returned';
         throw new Error(`iTAC returned ${members.returnValue}: ${text}`);
       }
@@ -836,7 +841,7 @@ export class SerialCheckComponent implements OnInit {
       const perPcb = await Promise.all(
         members.members.map(async (member) => {
           try {
-            return { member, history: await this.itac.getPanelPcbHistory(member.serialNumber) };
+            return { member, history: await this.itac.getPanelPcbHistory(member.serialNumber, target) };
           } catch (err) {
             return { member, history: null, error: err instanceof Error ? err.message : String(err) };
           }
@@ -857,7 +862,7 @@ export class SerialCheckComponent implements OnInit {
             return { ...row, detail: null };
           }
           try {
-            const next = await this.itac.getNextProductionStep(row.station, row.serialNumber);
+            const next = await this.itac.getNextProductionStep(row.station, row.serialNumber, target);
             return {
               ...row,
               workstep: next.workstepDesc !== '' ? next.workstepDesc : '—',

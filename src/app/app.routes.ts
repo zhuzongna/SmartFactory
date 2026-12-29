@@ -1,16 +1,6 @@
 import { inject } from '@angular/core';
 import { Router, Routes } from '@angular/router';
 import { Observable, of } from 'rxjs';
-import { KpiDashboardComponent } from './features/kpi-dashboard/kpi-dashboard.component';
-import { SerialCheckComponent } from './features/serial-check/serial-check.component';
-import { WorkOrderComponent } from './features/work-order/work-order.component';
-import { CustomFunctionComponent } from './features/custom-function/custom-function.component';
-import { ManualBookingComponent } from './features/manual-booking/manual-booking.component';
-import { UploadStateComponent } from './features/manual-booking/upload-state.component';
-import { CheckStateComponent } from './features/manual-booking/check-state.component';
-import { SerialByRefComponent } from './features/manual-booking/serial-by-ref.component';
-import { AssignMergeUploadStateComponent } from './features/manual-booking/assign-merge-upload-state.component';
-import { MergeClientComponent } from './features/merge-client/merge-client.component';
 
 /**
  * Redirects to `dashboard` while KEEPING the query string.
@@ -57,33 +47,33 @@ export const routes: Routes = [
   // the only entries that must stay exhaustive — a deep link arriving at `/`
   // with `?plant=` is the normal case, not a fallback.
   { path: '', pathMatch: 'full', canActivate: [redirectPreservingQuery], children: [] },
-  { path: 'dashboard', component: KpiDashboardComponent },
-  { path: 'serial', component: SerialCheckComponent },
+  { path: 'dashboard', loadComponent: () => import('./features/kpi-dashboard/kpi-dashboard.component').then(m => m.KpiDashboardComponent) },
+  { path: 'serial', loadComponent: () => import('./features/serial-check/serial-check.component').then(m => m.SerialCheckComponent) },
   // Panel Info is its OWN page (its own URL), not a card appended under the
   // Execute tables: "Execute" and "Panel Info" open two different pages and
   // the two toolbar buttons jump between them. Both routes map to the same
   // component, which reads its route config once to render exactly one of
   // the two views (Angular recreates the instance on every cross-page jump,
   // so the view cannot leak into the other page).
-  { path: 'serial/panel', component: SerialCheckComponent },
-  { path: 'workorder', component: WorkOrderComponent },
-  { path: 'custom', component: CustomFunctionComponent },
+  { path: 'serial/panel', loadComponent: () => import('./features/serial-check/serial-check.component').then(m => m.SerialCheckComponent) },
+  { path: 'workorder', loadComponent: () => import('./features/work-order/work-order.component').then(m => m.WorkOrderComponent) },
+  { path: 'custom', loadComponent: () => import('./features/custom-function/custom-function.component').then(m => m.CustomFunctionComponent) },
   // Merge Client is a TEST-only MPA flow. Its own top-level page (not a child
   // of Manual Booking): one form → one Execute → one per-step result table.
-  { path: 'merge-client', component: MergeClientComponent },
+  { path: 'merge-client', loadComponent: () => import('./features/merge-client/merge-client.component').then(m => m.MergeClientComponent) },
   // Manual Booking is a small section with its own shared shell (API picker)
   // and child pages — one page per iTAC action. The shell owns the top-level
   // header/warning and renders a picker above <router-outlet>, so switching
   // actions keeps one entry in the left rail.
   {
     path: 'manual-booking',
-    component: ManualBookingComponent,
+    loadComponent: () => import('./features/manual-booking/manual-booking.component').then(m => m.ManualBookingComponent),
     children: [
       { path: '', pathMatch: 'full', redirectTo: 'upload-state' },
-      { path: 'upload-state', component: UploadStateComponent },
-      { path: 'check-state', component: CheckStateComponent },
-      { path: 'serial-by-ref', component: SerialByRefComponent },
-      { path: 'assign-merge-upload-state', component: AssignMergeUploadStateComponent }
+      { path: 'upload-state', loadComponent: () => import('./features/manual-booking/upload-state.component').then(m => m.UploadStateComponent) },
+      { path: 'check-state', loadComponent: () => import('./features/manual-booking/check-state.component').then(m => m.CheckStateComponent) },
+      { path: 'serial-by-ref', loadComponent: () => import('./features/manual-booking/serial-by-ref.component').then(m => m.SerialByRefComponent) },
+      { path: 'assign-merge-upload-state', loadComponent: () => import('./features/manual-booking/assign-merge-upload-state.component').then(m => m.AssignMergeUploadStateComponent) }
     ]
   },
   { path: '**', canActivate: [redirectPreservingQuery], children: [] }

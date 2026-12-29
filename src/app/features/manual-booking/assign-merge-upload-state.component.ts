@@ -1,7 +1,8 @@
+import { ItacErrorService } from '../../core/services/itac-error.service';
 import { Component, computed, inject, signal } from '@angular/core';
 import { JsonPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ItacService } from '../../core/services/itac.service';
+import { BookingApiService } from '../../core/services/booking-api.service';
 import { ToastService } from '../../core/ui/toast.service';
 import type { AssignMergeUploadParams, MergeSerialData } from '../../core/models/itac.models';
 
@@ -65,7 +66,8 @@ function emptyRow(position: number): MergeSerialData {
   styleUrl: './assign-merge-upload-state.component.scss'
 })
 export class AssignMergeUploadStateComponent {
-  private readonly itac = inject(ItacService);
+  private readonly errors = inject(ItacErrorService);
+  private readonly itac = inject(BookingApiService);
   private readonly toast = inject(ToastService);
 
   readonly processLayers = PROCESS_LAYERS;
@@ -203,7 +205,7 @@ export class AssignMergeUploadStateComponent {
     try {
       const result = await this.itac.assignSerialNumberMergeAndUploadState(params);
       const text =
-        result.returnValue === 0 ? 'Success' : await this.itac.getErrorTextTest(result.returnValue);
+        result.returnValue === 0 ? 'Success' : await this.errors.getErrorTextTest(result.returnValue);
 
       this.results.set([{ returnValue: result.returnValue, text, request: preview }]);
 

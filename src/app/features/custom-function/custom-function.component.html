@@ -1,6 +1,11 @@
 <div class="page">
   <header class="page-header">
     <h1 class="page-header__title">Custom Function</h1>
+    @if (plants.unknownPlant()) {
+      <p role="alert">Unknown plant. Check the plant parameter.</p>
+    } @else {
+      <p class="page-header__subtitle">{{ plants.displayName() }}</p>
+    }
   </header>
 
   <section class="card form-card">
@@ -21,13 +26,11 @@
     </label>
     }
 
-    <!-- @if (currentPreset.stations.length) {
-    <p class="station-hint">
-      Executes sequentially for: {{ currentPreset.stations.join(', ') }}
-    </p>
-    } -->
+    @if (currentPreset.stations.length) {
+      <p class="station-hint">{{ currentPreset.stations.join(', ') }}</p>
+    }
 
-    <button class="button button--primary" type="button" (click)="execute()" [disabled]="loading()">
+    <button class="button button--primary" type="button" (click)="execute()" [disabled]="loading() || plants.unknownPlant()">
       {{ loading() ? 'Executing…' : 'Execute' }}
     </button>
   </section>

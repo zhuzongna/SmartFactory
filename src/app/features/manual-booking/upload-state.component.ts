@@ -1,7 +1,8 @@
+import { ItacErrorService } from '../../core/services/itac-error.service';
 import { Component, computed, inject, signal } from '@angular/core';
 import { JsonPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ItacService } from '../../core/services/itac.service';
+import { BookingApiService } from '../../core/services/booking-api.service';
 import { ToastService } from '../../core/ui/toast.service';
 import type { UploadStateParams } from '../../core/models/itac.models';
 
@@ -50,7 +51,8 @@ interface UploadOutcome {
   styleUrl: './upload-state.component.scss'
 })
 export class UploadStateComponent {
-  private readonly itac = inject(ItacService);
+  private readonly errors = inject(ItacErrorService);
+  private readonly itac = inject(BookingApiService);
   private readonly toast = inject(ToastService);
 
   readonly processLayers = PROCESS_LAYERS;
@@ -143,7 +145,7 @@ export class UploadStateComponent {
         const text =
           result.returnValue === 0
             ? 'Success'
-            : await this.itac.getErrorTextTest(result.returnValue);
+            : await this.errors.getErrorTextTest(result.returnValue);
         collected.push({
           serial,
           returnValue: result.returnValue,

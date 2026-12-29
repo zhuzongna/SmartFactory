@@ -48,7 +48,7 @@ export interface KpiResponse {
     return_value?: number;
     /**
      * iTAC returns these as STRINGS ("100.0", "0.0", "0"), not numbers.
-     * Normalisation happens once in ItacService.getKpi().
+     * Normalisation happens once in KpiApiService.getKpi().
      */
     performanceIndicatorResultValues?: (string | number)[];
   };
@@ -188,7 +188,7 @@ export interface SerialHistoryResponse {
     /**
      * Failure-note block. FLAT in practice (7 values per slip); typed `unknown`
      * so the nested object form can be tolerated too — see
-     * ItacService.toSlipMatrix.
+     * SerialApiService.toSlipMatrix.
      */
     failureSlipDataResultValues?: unknown[];
     measureDataResultValues?: (string | number)[];
@@ -429,7 +429,7 @@ export interface NextProductionStepResponse {
     /**
      * With the full key set iTAC returns one object per step. Older single-key
      * calls returned a flat cell array; both shapes (plus nested row arrays)
-     * are normalised in ItacService.getNextProductionStep.
+     * are normalised in SerialApiService.getNextProductionStep.
      */
     productionStepResultValues?: unknown[];
   };
@@ -491,13 +491,9 @@ export const WORK_ORDER_STATION_MAP_BY_PLANT: Record<string, Record<string, stri
   }
 };
 
-/**
- * Returns the station map for `plantId`, falling back to the default plant
- * (0480) only when the id is genuinely unknown. This keeps the Activate Work
- * Order dropdown and the API call in lockstep — both resolve the same config.
- */
+/** A missing mapping must never select another plant’s stations. */
 export function getWorkOrderStationMap(plantId: string): Record<string, string> {
-  return WORK_ORDER_STATION_MAP_BY_PLANT[plantId] ?? WORK_ORDER_STATION_MAP_BY_PLANT['0480'] ?? {};
+  return WORK_ORDER_STATION_MAP_BY_PLANT[plantId] ?? {};
 }
 
 /** @deprecated Use {@link getWorkOrderStationMap} with the current plant id. */

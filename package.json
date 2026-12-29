@@ -5,7 +5,8 @@
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
-    "build": "ng build"
+    "build": "ng build",
+    "test": "node --test tests/itac-isolation.mjs"
   },
   "dependencies": {
     "@angular/common": "^21.0.0",
@@ -23,6 +24,7 @@
     "@angular/cli": "^21.0.0",
     "@angular/compiler-cli": "^21.0.0",
     "@types/node": "^24.0.0",
-    "typescript": "~5.9.0"
+    "typescript": "~5.9.0",
+    "esbuild": "0.28.1"
   }
 }

@@ -1,6 +1,7 @@
+import { ItacErrorService } from '../../core/services/itac-error.service';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ItacService } from '../../core/services/itac.service';
+import { BookingApiService } from '../../core/services/booking-api.service';
 import { ToastService } from '../../core/ui/toast.service';
 import type { CheckStateParams, SerialStateRow } from '../../core/models/itac.models';
 
@@ -45,7 +46,8 @@ const SERIAL_NUMBER_STATE_LABELS: Record<number, string> = {
   styleUrl: './check-state.component.scss'
 })
 export class CheckStateComponent {
-  private readonly itac = inject(ItacService);
+  private readonly errors = inject(ItacErrorService);
+  private readonly itac = inject(BookingApiService);
   private readonly toast = inject(ToastService);
 
   readonly processLayers = PROCESS_LAYERS;
@@ -98,7 +100,7 @@ export class CheckStateComponent {
       // return_value=5 ("not all records processed") is a warning, not a
       // failure — only negative values are errors.
       if (result.returnValue < 0) {
-        this.error.set(await this.itac.getErrorTextTest(result.returnValue));
+        this.error.set(await this.errors.getErrorTextTest(result.returnValue));
         this.toast.error('Check failed', `return_value ${result.returnValue}`);
       } else if (result.returnValue === 5) {
         this.toast.warning('Check completed with warnings', `${result.rows.length} record(s) returned`);
