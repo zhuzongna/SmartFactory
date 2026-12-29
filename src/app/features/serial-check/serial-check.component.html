@@ -50,7 +50,7 @@
   @if (!isPanelPage) {
   @if (result(); as r) {
   <section class="card info-card">
-    <div class="info-item"><span class="info-item__label">Serial Number</span><span>{{ serialNumber() }}</span></div>
+    <div class="info-item"><span class="info-item__label">Serial Number</span><span>{{ r.serialNumber }}</span></div>
     <div class="info-item"><span class="info-item__label">Part Number</span><span>{{ r.partNumber }}</span></div>
     <div class="info-item"><span class="info-item__label">Part Description</span><span>{{ r.partDesc }}</span></div>
     <div class="info-item"><span class="info-item__label">Work Order</span><span>{{ r.workOrderNumber }}</span></div>

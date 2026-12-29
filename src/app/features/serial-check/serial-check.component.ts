@@ -1,5 +1,5 @@
 import { ItacErrorService } from '../../core/services/itac-error.service';
-import { Component, computed, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { SerialApiService } from '../../core/services/serial-api.service';
@@ -227,6 +227,8 @@ export class SerialCheckComponent implements OnInit {
   private readonly plantContext = inject(PlantContextService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
+  private historyRequestId = 0;
 
   /** True on /serial/panel — see the class comment for why this is fixed. */
   readonly isPanelPage = this.route.snapshot.routeConfig?.path === 'serial/panel';
@@ -234,7 +236,7 @@ export class SerialCheckComponent implements OnInit {
   readonly serialNumber = signal('');
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
-  readonly result = signal<SerialHistoryResult | null>(null);
+  readonly result = signal<(SerialHistoryResult & { serialNumber: string }) | null>(null);
 
   /** Panel Info state — independent of the Execute result (each on its own page). */
   readonly panelLoading = signal(false);
@@ -555,7 +557,8 @@ export class SerialCheckComponent implements OnInit {
    * station + work step before rendering.
    */
   async openRepair(row: BookingRowView): Promise<void> {
-    if (!row.repairAllowed) {
+    const history = this.result();
+    if (!history || !row.repairAllowed) {
       return;
     }
 
@@ -564,13 +567,14 @@ export class SerialCheckComponent implements OnInit {
     this.repairError.set(null);
     this.repairResult.set(null);
     this.selectedRepairStation.set(null);
-    this.repairContext.set({
-      serialNumber: this.serialNumber().trim(),
+    const context: RepairContext = {
+      serialNumber: history.serialNumber,
       stationNumber: row.stationNumber,
       stationLabel: row.stationLabel,
       workstepNumber: row.workstepNumber,
       workstepLabel: row.workstepLabel
-    });
+    };
+    this.repairContext.set(context);
 
     if (row.stationNumber === '') {
       this.repairError.set('This booking row has no numeric station number.');
@@ -580,7 +584,8 @@ export class SerialCheckComponent implements OnInit {
 
     try {
       const target = this.plantContext.resolution();
-      const result = await this.itac.getRepairHistory(row.stationNumber, this.serialNumber().trim());
+      const result = await this.itac.getRepairHistory(context.stationNumber, context.serialNumber);
+      if (this.repairContext() !== context) return;
       // iTAC often ignores stationNumber and returns the whole serial history.
       // Keep only the FAILED booking that belongs to the clicked Work step +
       // Station: BOOK_STATE 1 is Pass's opposite and the only repairable state.
@@ -599,20 +604,24 @@ export class SerialCheckComponent implements OnInit {
       this.repairResult.set({ ...result, rows: matchingRows });
       if (result.returnValue !== 0) {
         const text = await this.errors.getErrorText(result.returnValue, target);
+        if (this.repairContext() !== context) return;
         this.repairError.set(`iTAC returned ${result.returnValue}: ${text}`);
       }
     } catch (err) {
+      if (this.repairContext() !== context) return;
       const message = err instanceof Error ? err.message : String(err);
       this.repairError.set(message);
       this.toast.error('Repair history failed', message);
     } finally {
-      this.repairLoading.set(false);
+      if (this.repairContext() === context) this.repairLoading.set(false);
     }
   }
 
   /** Close the Repair popup — X, backdrop or Esc. */
   closeRepair(): void {
     this.repairOpen.set(false);
+    this.repairContext.set(null);
+    this.repairLoading.set(false);
   }
 
   /** Local selection only — no booking API is wired yet. */
@@ -686,6 +695,8 @@ export class SerialCheckComponent implements OnInit {
       return;
     }
 
+    // Only the latest submitted scan may update the history, even for A → B → A.
+    const requestId = ++this.historyRequestId;
     // Keep the serial on the URL (replaceUrl — no extra history entries), so
     // refresh / browser-back land on this serial's page instead of an empty
     // form.
@@ -706,18 +717,20 @@ export class SerialCheckComponent implements OnInit {
     try {
       const target = this.plantContext.resolution();
       const result = await this.itac.getSerialHistory(serialNumber);
+      if (requestId !== this.historyRequestId || this.destroyRef.destroyed) return;
       if (result.returnValue !== 0) {
         const text = await this.errors.getErrorText(result.returnValue, target);
         throw new Error(`iTAC returned ${result.returnValue}: ${text}`);
       }
-      this.result.set(result);
+      this.result.set({ ...result, serialNumber });
       this.toast.success('Serial number loaded', serialNumber);
     } catch (err) {
+      if (requestId !== this.historyRequestId || this.destroyRef.destroyed) return;
       const message = err instanceof Error ? err.message : String(err);
       this.error.set(message);
       this.toast.error('Serial number query failed', message);
     } finally {
-      this.loading.set(false);
+      if (requestId === this.historyRequestId && !this.destroyRef.destroyed) this.loading.set(false);
     }
   }
 

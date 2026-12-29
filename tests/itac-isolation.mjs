@@ -10,6 +10,11 @@ await build({
       import '@angular/compiler';
       export { Injector, signal, runInInjectionContext } from '@angular/core';
       export { MergeClientComponent } from './src/app/features/merge-client/merge-client.component';
+      export { SerialCheckComponent } from './src/app/features/serial-check/serial-check.component';
+      export { SerialApiService } from './src/app/core/services/serial-api.service';
+      export { ToastService } from './src/app/core/ui/toast.service';
+      export { ActivatedRoute, Router } from '@angular/router';
+      export { SERIAL_BOOKING_REQUEST_KEYS } from './src/app/core/models/itac.models';
       export { BomApiService } from './src/app/core/services/bom-api.service';
       export { HttpClient } from '@angular/common/http';
       export { PlantContextService } from './src/app/core/services/plant-context.service';
@@ -223,4 +228,86 @@ test('only the initial assignment accepts -206, and a failed verification stops 
   assert.equal(result.steps[2].action, 'trVerifyMerge');
   assert.equal(result.steps[2].success, false);
   assert.ok(calls.every(call => !/trMergeParts|trUploadState|trRemoveSerialNumberFromOrder/.test(call.url)));
+});
+
+function serialPage(t, serialApi) {
+  const previousWindow = globalThis.window;
+  globalThis.window = { location: { search: '?plant=0480' } };
+  const notifications = [];
+  const injector = api.Injector.create({ providers: [
+    { provide: api.ActivatedRoute, useValue: { snapshot: { routeConfig: { path: 'serial' } } } },
+    { provide: api.Router, useValue: { navigate: async () => true } },
+    { provide: api.PlantContextService, useValue: {
+      unknownPlant: () => false, resolution: () => ({ plant: api.findPlant('0480') })
+    } },
+    { provide: api.SerialApiService, useValue: serialApi },
+    { provide: api.ItacErrorService, useValue: { getErrorText: async () => 'MES error' } },
+    { provide: api.ToastService, useValue: {
+      success: (_, serial) => notifications.push(serial),
+      error: (_, message) => notifications.push(message)
+    } }
+  ] });
+  t.after(() => {
+    injector.destroy();
+    globalThis.window = previousWindow;
+  });
+  const page = api.runInInjectionContext(injector, () => new api.SerialCheckComponent());
+  return { page, notifications };
+}
+
+function serialHistory(serial) {
+  const booking = { BOOK_STATE: '1', STATION_NUMBER: '123', WORKSTEP_NUMBER: '7' };
+  return {
+    returnValue: 0, partNumber: 'Part-' + serial, workOrderNumber: 'WO-' + serial,
+    bookingRows: [api.SERIAL_BOOKING_REQUEST_KEYS.map(key => booking[key] ?? '')],
+    measureRows: [], failureSlips: []
+  };
+}
+
+test('editing the input without submitting preserves the queried serial for history and repair', async t => {
+  const repairs = [];
+  const { page } = serialPage(t, {
+    getSerialHistory: async serial => serialHistory(serial),
+    getRepairHistory: async (station, serial) => {
+      repairs.push({ station, serial });
+      return { returnValue: 0, rows: [] };
+    }
+  });
+  page.serialNumber.set(' A ');
+  await page.search();
+  page.serialNumber.set('B');
+  assert.equal(page.result().serialNumber, 'A');
+  assert.equal(page.result().partNumber, 'Part-A');
+  assert.equal(page.result().workOrderNumber, 'WO-A');
+  await page.openRepair(page.bookingDisplayRows()[0]);
+  assert.deepEqual(repairs, [{ station: '123', serial: 'A' }]);
+  assert.equal(page.repairContext().serialNumber, 'A');
+  await page.search();
+  assert.equal(page.result().serialNumber, 'B');
+  assert.equal(page.repairOpen(), false);
+});
+
+test('late history responses and errors cannot replace a newer scan or its loading state', async t => {
+  const pending = [];
+  const { page, notifications } = serialPage(t, {
+    getSerialHistory: () => new Promise((resolve, reject) => pending.push({ resolve, reject }))
+  });
+  page.serialNumber.set('A');
+  const first = page.search();
+  page.serialNumber.set('B');
+  const second = page.search();
+  page.serialNumber.set('C');
+  const third = page.search();
+  pending[1].reject(new Error('Late error'));
+  await second;
+  assert.equal(page.loading(), true);
+  assert.equal(page.error(), null);
+  pending[2].resolve(serialHistory('C'));
+  await third;
+  pending[0].resolve(serialHistory('A'));
+  await first;
+  assert.equal(page.result().serialNumber, 'C');
+  assert.equal(page.result().workOrderNumber, 'WO-C');
+  assert.equal(page.loading(), false);
+  assert.deepEqual(notifications, ['C']);
 });
