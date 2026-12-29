@@ -1,41 +1,41 @@
 <div class="page page--wide page--board" data-page-node-id="TguG018XhY3TiQqndDYqQX">
-  <header class="page-header" data-page-node-id="HboPjAEYrjnyHlF58MASbZ">
-    <div data-page-node-id="xD6vi7gySoDYhTTKC97yxP">
-      <h1 class="page-header__title" data-page-node-id="5KoUbi2ldUY7gSUfCXRKXw">KPI Dashboard</h1>
-      <p class="page-header__subtitle" data-page-node-id="42To48lBbfjLM1dCr14JIj">{{ subtitle() }}</p>
-    </div>
-
-    <!-- Controls live together on the header's right edge: a lone timeframe
-         box floating under the title read as a stray form field. -->
-    <div class="page-header__controls">
-      <!-- Station-group chips (Sofia: AOI | ICT) travel with the other
-           controls; a single-group plant (Jinan) never sees them. -->
-      @if (showGroupSwitcher()) {
-      <div class="segmented" role="group" aria-label="Station group">
-        @for (group of stationGroups(); track group.key) {
-        <label class="segment">
-          <input type="radio" name="kpiStationGroup" [value]="group.key" [checked]="activeGroup()?.key === group.key"
-            [disabled]="blockedReason() !== null" (change)="onGroupChange(group.key)" />
-          <span class="segment__label">{{ group.label }}</span>
-        </label>
-        }
-      </div>
+  <header class="page-header">
+    <div class="board-heading">
+      <h1 class="page-header__title">KPI Dashboard</h1>
+      @if (!plantContext.unknownPlant()) {
+      <span class="board-plant">{{ plantContext.displayName() }}</span>
       }
-
-      <div class="segmented" role="group" aria-label="Timeframe">
-        @for (mode of viewModes; track mode.key) {
-        <label class="segment">
-          <input type="radio" name="kpiViewMode" [value]="mode.key" [checked]="viewMode() === mode.key"
-            [disabled]="blockedReason() !== null" (change)="onViewModeChange(mode.key)" />
-          <span class="segment__label">{{ mode.label }}</span>
-        </label>
-        }
-      </div>
-
+    </div>
+    <div class="board-refresh">
+      @if (blockedReason() === null) {
+      <span>Updated {{ lastUpdated() }}</span>
+      }
       <button class="page-action" type="button" (click)="refreshAll()"
         [disabled]="loading() || blockedReason() !== null">
         {{ loading() ? 'Updating…' : 'Refresh' }}
       </button>
+    </div>
+
+    @if (showGroupSwitcher()) {
+    <div class="segmented" role="group" aria-label="Station group">
+      @for (group of stationGroups(); track group.key) {
+      <label class="segment">
+        <input type="radio" name="kpiStationGroup" [value]="group.key" [checked]="activeGroup()?.key === group.key"
+          [disabled]="blockedReason() !== null" (change)="onGroupChange(group.key)" />
+        <span class="segment__label">{{ group.label }}</span>
+      </label>
+      }
+    </div>
+    }
+
+    <div class="segmented timeframes" role="group" aria-label="Timeframe">
+      @for (mode of viewModes; track mode.key) {
+      <label class="segment">
+        <input type="radio" name="kpiViewMode" [value]="mode.key" [checked]="viewMode() === mode.key"
+          [disabled]="blockedReason() !== null" (change)="onViewModeChange(mode.key)" />
+        <span class="segment__label">{{ mode.label }}</span>
+      </label>
+      }
     </div>
   </header>
 
@@ -52,41 +52,28 @@
     <p class="not-configured__text">{{ reason }}</p>
   </section>
   } @else {
-  <section class="line-card-grid" [attr.data-density]="density()">
+  <section class="line-card-grid" [class.single-station]="stations().length === 1">
     @for (card of cardViews(); track card.station.number) {
-    <article class="line-card" [attr.data-state]="card.headerState">
+    <article class="line-card" [attr.data-state]="card.headerState" [attr.aria-busy]="card.loading">
       <header class="line-card__header">
-        <p class="line-card__title">{{ card.station.label }}</p>
-        <!-- No state feed (ICT 1) → conditionDisplay is '' and this line is
-             omitted entirely instead of reporting "State unknown". -->
+        <h2 class="line-card__title">{{ card.station.label }}</h2>
+        <span class="line-card__status">{{ card.statusLabel }}</span>
+        <span class="line-card__number">{{ card.station.number }}</span>
         @if (card.conditionDisplay) {
-        <p class="line-card__condition">
-          <span class="line-card__condition-label">Condition:</span>
-          <span class="line-card__condition-value">{{ card.conditionDisplay }}</span>
-        </p>
-        }
-
-        @if (card.productDisplay) {
-        <p class="line-card__product">{{ card.productDisplay }}</p>
+        <span class="line-card__condition">{{ card.conditionDisplay }}</span>
         }
       </header>
 
       <div class="line-card__body">
-        <!-- A failed refresh keeps stale numbers visible while saying so: the
-             numbers the operator came to read stay readable. -->
         @if (card.error) {
         <p class="line-card__error" role="alert">{{ card.error }}</p>
         }
-
         @if (card.hasData) {
-        <!-- Hero pair: FPY / Yield side by side 1:1. Only FPY's value carries
-             the 50/90 state colour (the card's colour); all other card text
-             is black. Below, counts as compact key-value rows. No bars. -->
         <div class="kpi-hero">
           @for (cell of card.rates; track cell.label) {
           <div class="kpi-hero__cell">
             <p class="kpi-hero__label">{{ cell.label }}</p>
-            <p class="kpi-hero__value" [attr.data-state]="cell.accent ? cell.state : null">
+            <p class="kpi-hero__value" [class.kpi-hero__value--accent]="cell.accent">
               {{ cell.display }}@if (cell.unit) {<span class="kpi-hero__unit">{{ cell.unit }}</span>}
             </p>
           </div>
@@ -101,44 +88,45 @@
           </div>
           }
         </dl>
-        } @else if (card.loading) {
-        <p class="line-card__note">Loading KPI values…</p>
-        } @else {
-        <p class="line-card__note">No data for this window.</p>
+        } @else if (!card.error) {
+        <p class="line-card__note">{{ card.loading ? 'Loading KPI values…' : 'No data for this window.' }}</p>
         }
       </div>
-      @if (card.hasData && (card.headerState === 'warning' || card.headerState === 'danger')
-        && viewMode() === 'lastHour') {
+
+      @if (card.product; as product) {
+      <div class="line-card__product">
+        <div class="product-identifiers">
+          <span>Part <strong>{{ product.partNumber }}</strong></span>
+          @if (product.workOrderNumber) {
+          <span>WO <strong>{{ product.workOrderNumber }}</strong></span>
+          }
+        </div>
+        @if (product.partDesc) {
+        <p>{{ product.partDesc }}</p>
+        }
+      </div>
+      } @else if (card.settingsUnavailable) {
+      <p class="line-card__note">Product information unavailable.</p>
+      }
+
+      @if ((card.headerState === 'warning' || card.headerState === 'danger') && viewMode() === 'lastHour') {
       <div class="line-card__support">
-        <!-- Actions only make sense on the live "last hour" window: by the
-             time an 8h / shift / week window is already bad, it is too late. -->
+        @if (!card.supportMetrics) {
+        <span>Support requests require all five KPI values.</span>
+        }
         <button class="button" type="button" [disabled]="!card.supportMetrics" (click)="requestSupport(card)">
           Request support
         </button>
-        <button class="button" type="button" title="Not implemented yet">
-          Start acceptance
-        </button>
       </div>
-      @if (!card.supportMetrics) {
-      <p class="line-card__note">Support requests require all five KPI values.</p>
-      }
       }
     </article>
     }
   </section>
-  }
 
-  <!-- The board refreshes itself every 15 minutes, so "how old is this?" is a
-       real question standing in front of the screen. One centred line under
-       the cards — the old full-width split left two timestamps shouting across
-       an empty row. Suppressed for an unconfigured plant. -->
-  @if (blockedReason() === null) {
   <p class="page-foot">
     <span>{{ plantContext.plant().name }} local time ({{ plantContext.plant().timeZone }})</span>
-    <span class="page-foot__sep" aria-hidden="true">·</span>
+    <span aria-hidden="true">·</span>
     <span>{{ windowLabel() }}</span>
-    <span class="page-foot__sep" aria-hidden="true">·</span>
-    <span>Updated {{ lastUpdated() }}</span>
   </p>
   }
 

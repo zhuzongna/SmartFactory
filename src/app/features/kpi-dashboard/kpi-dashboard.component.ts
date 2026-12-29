@@ -17,8 +17,8 @@ import { SupportService, SupportRequest, SupportPriority } from '../../core/serv
 /** Everything one line-card shows, kept per station. */
 interface CardState {
   kpi: KpiResult | null;
-  /** "1203-0417 Board controller (WO 4711)" — '' when no active work order. */
-  productText: string;
+  product: StationProduct | null;
+  updatedAt: string | null;
   /** CONDITION_DESC from the state station. */
   conditionText: string;
   /** True when trGetMultiStationSettings failed outright (vs returned no row). */
@@ -47,30 +47,19 @@ interface CardView {
   loading: boolean;
   error: string | null;
   hasData: boolean;
-  /** Card-header background: the FPY classification. */
   headerState: KpiState;
+  statusLabel: string;
+  product: StationProduct | null;
+  settingsUnavailable: boolean;
   /** Condition line text; '' hides the line (station without a state feed). */
   conditionDisplay: string;
-  /** Empty string hides the product line. */
-  productDisplay: string;
   /** FPY / YIELD — the hero pair, big and state-coloured. */
   rates: KpiCell[];
   /** PASS / FIRST PASS / TOTAL — key-value rows below the hero. */
   counts: KpiCell[];
 }
 
-/**
- * FPY dashboard for the configured lines — the Angular rewrite of
- * `dashboardCode/angular-cn.js` + `dashJinan.html`.
- *
- * Scope:
- *   - a card WALL: one card per configured line, no Station dropdown
- *     (a dropdown with one entry is a fake choice; with eight it is a chore)
- *   - 5 indicators (PASS / FIRST PASS / TOTAL / FPY / YIELD), no OEE, no donut
- *   - fixed time windows (last hour / last shift / last week), no From-To inputs
- *   - ONE colour rule (50/90, kpiState) for every window, on the FPY/YIELD
- *     numbers and the card-header background
- */
+/** KPI cards for the selected station group and time window. */
 @Component({
   selector: 'app-kpi-dashboard',
   standalone: true,
@@ -135,23 +124,6 @@ export class KpiDashboardComponent implements OnInit, OnDestroy {
   /** Cards to render: the active group's stations, in catalogue order. */
   readonly stations = computed<DashboardStation[]>(() => this.activeGroup()?.stations ?? []);
 
-  /**
-   * Card size tier, keyed off how many stations the wall has to fit.
-   *
-   * A 2-card wall (Jinan) should use the wall: big tiles, big numbers, readable
-   * from across the floor. The same tile size on Sofia's 8 lines would mean
-   * scrolling past half-metre cards. So the grid carries a data-density and the
-   * stylesheet scales the whole wall — no fixed 400×500 px that is either too
-   * small alone or too big in a full line-up.
-   */
-  readonly density = computed<'roomy' | 'standard' | 'compact'>(() => {
-    const count = this.stations().length;
-    if (count <= 2) {
-      return 'roomy';
-    }
-    return count <= 5 ? 'standard' : 'compact';
-  });
-
   readonly viewModes: { key: KpiViewMode; label: string }[] = [
     { key: 'lastHour', label: 'Last hour' },
     { key: 'last8h', label: 'Last 8 hours' },
@@ -174,19 +146,6 @@ export class KpiDashboardComponent implements OnInit, OnDestroy {
   readonly cardViews = computed<CardView[]>(() => {
     const states = this.cardStates();
     return this.stations().map((station) => this.buildCardView(station, states[station.number]));
-  });
-
-  /** Page subtitle. Product/work-order text lives on the cards now. */
-  readonly subtitle = computed<string>(() => {
-    if (this.plantContext.notConfigured()) {
-      return `${this.plantContext.displayName()} is not configured yet`;
-    }
-
-    if (this.showGroupSwitcher()) {
-      return `First pass yield and output — ${this.activeGroup()?.label ?? ''}`;
-    }
-
-    return '';
   });
 
   /**
@@ -272,6 +231,7 @@ export class KpiDashboardComponent implements OnInit, OnDestroy {
     this.error.set(null);
 
     const requestedMode = this.viewMode();
+    const groupKey = this.activeGroup()?.key;
     const timeZone = this.plantContext.plant().timeZone;
 
     try {
@@ -283,7 +243,7 @@ export class KpiDashboardComponent implements OnInit, OnDestroy {
       );
 
       // Stale answer: a queued refresh is already on its way with the new mode.
-      if (requestedMode !== this.viewMode()) {
+      if (requestedMode !== this.viewMode() || groupKey !== this.activeGroup()?.key) {
         return;
       }
 
@@ -324,6 +284,8 @@ export class KpiDashboardComponent implements OnInit, OnDestroy {
     // Numbers from the previous window are worse than blank cards: clear
     // first, then refetch.
     this.cardStates.set({});
+    this.lastUpdated.set('—');
+    this.windowLabel.set('—');
     void this.refreshAll();
   }
 
@@ -339,6 +301,8 @@ export class KpiDashboardComponent implements OnInit, OnDestroy {
     // group land on station numbers that are no longer rendered, so they
     // cannot repaint the new wall.
     this.cardStates.set({});
+    this.lastUpdated.set('—');
+    this.windowLabel.set('—');
     void this.refreshAll();
   }
 
@@ -351,7 +315,7 @@ export class KpiDashboardComponent implements OnInit, OnDestroy {
    * can tell "one card down" from "the whole board is down").
    */
   private async refreshCard(station: DashboardStation, window: KpiWindow, requestedMode: KpiViewMode): Promise<void> {
-    this.patchCard(station.number, { loading: true, error: null });
+    this.patchCard(station.number, { loading: true });
 
     const [kpiResult, productResult, conditionResult] = await Promise.allSettled([
       this.itac.getKpi(station.number, window.from, window.to),
@@ -381,7 +345,8 @@ export class KpiDashboardComponent implements OnInit, OnDestroy {
       error: null,
       kpi: kpiResult.value,
       settingsUnavailable: productResult.status === 'rejected',
-      productText: this.buildProductText(productResult),
+      product: productResult.status === 'fulfilled' ? productResult.value : null,
+      updatedAt: formatPlantClock(Date.now(), this.plantContext.plant().timeZone),
       conditionText: conditionResult.status === 'fulfilled' ? conditionResult.value : ''
     });
   }
@@ -396,7 +361,8 @@ export class KpiDashboardComponent implements OnInit, OnDestroy {
   private static emptyCard(): CardState {
     return {
       kpi: null,
-      productText: '',
+      product: null,
+      updatedAt: null,
       conditionText: '',
       settingsUnavailable: false,
       loading: false,
@@ -438,7 +404,7 @@ export class KpiDashboardComponent implements OnInit, OnDestroy {
       requestedBy: 'operator',
       kpiPeriod: this.viewMode(),
       condition: card.conditionDisplay || '(none)',
-      product: card.productDisplay || '(none)'
+      product: this.productText(card.product) || '(none)'
     };
 
     this.support.requestSupport(body).subscribe({
@@ -497,50 +463,40 @@ export class KpiDashboardComponent implements OnInit, OnDestroy {
       accent
     });
     const fpy = rate('FPY', kpi?.firstPassYield ?? null, true);
+    const headerState = card.error ? 'idle' : fpy.state ?? 'idle';
 
     return {
       station,
-      supportMetrics: this.supportMetrics(kpi),
+      supportMetrics: card.error ? null : this.supportMetrics(kpi),
       loading: card.loading,
       error: card.error,
       hasData: kpi !== null,
-      headerState: fpy.state ?? 'idle',
+      headerState,
+      statusLabel: this.statusLabel(card, headerState),
+      product: card.product,
+      settingsUnavailable: card.settingsUnavailable,
       // No state feed configured (ICT 1): hide the line instead of claiming
       // "State unknown" about a machine nobody asked about.
       conditionDisplay: station.conditionStationNumber ? card.conditionText || 'State unknown' : '',
-      // Settings failing outright is worth saying; "asked, no work order" is not.
-      productDisplay: card.settingsUnavailable ? 'No active work order found for the station' : card.productText,
-      // Hero pair first (big numbers), compact count rows below. FPY is the
-      // accent cell: its value takes the card's 50/90 colour; everything
-      // else on the card is black per the type sheet.
       rates: [fpy, rate('Yield', kpi?.yieldRate ?? null)],
       counts: [
-        { label: 'Pass', display: formatInteger(kpi?.quantityPass ?? null), unit: '', state: null },
         { label: 'First pass', display: formatInteger(kpi?.quantityPassFpy ?? null), unit: '', state: null },
+        { label: 'Pass', display: formatInteger(kpi?.quantityPass ?? null), unit: '', state: null },
         { label: 'Total', display: formatInteger(kpi?.quantityTotal ?? null), unit: '', state: null }
       ]
     };
   }
 
-  /**
-   * "1203-0417 Board controller (WO 4711)" — same shape as the legacy
-   * getStationSettingProduct(). Empty string means "asked, no active work
-   * order"; the card then simply omits the product line rather than printing
-   * a blank one.
-   */
-  private buildProductText(result: PromiseSettledResult<StationProduct | null>): string {
-    if (result.status !== 'fulfilled') {
-      return '';
-    }
+  private statusLabel(card: CardState, state: KpiState): string {
+    if (card.error) return card.updatedAt ? `Stale · ${card.updatedAt}` : 'Refresh failed';
+    if (card.loading && !card.kpi) return 'Loading…';
+    if (card.kpi?.quantityTotal === 0) return 'No production';
+    return { idle: 'No data', success: 'On target', warning: 'Warning', danger: 'Low FPY' }[state];
+  }
 
-    const row = result.value;
-
-    if (!row || row.partNumber === '') {
-      return '';
-    }
-
-    const head = [row.partNumber, row.partDesc].filter((part) => part !== '').join(' ');
-
-    return row.workOrderNumber === '' ? head : `${head} (WO ${row.workOrderNumber})`;
+  private productText(product: StationProduct | null): string {
+    if (!product) return '';
+    const head = [product.partNumber, product.partDesc].filter(Boolean).join(' ');
+    return product.workOrderNumber ? `${head} (WO ${product.workOrderNumber})` : head;
   }
 }

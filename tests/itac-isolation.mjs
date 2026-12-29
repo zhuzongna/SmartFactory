@@ -316,19 +316,20 @@ test('late history responses and errors cannot replace a newer scan or its loadi
   assert.deepEqual(notifications, ['C']);
 });
 
-async function kpiCard(t, values) {
+async function kpiCard(t, values, plant = {
+  id: '0480',
+  timeZone: 'Asia/Shanghai',
+  stationGroups: [{ key: 'aoi', stations: [{ number: '123', label: 'Line 1' }] }]
+}) {
   const requests = [];
-  const plant = {
-    id: '0480',
-    timeZone: 'Asia/Shanghai',
-    stationGroups: [{ key: 'aoi', stations: [{ number: '123', label: 'Line 1' }] }]
-  };
   const http = {
     plantSession: async () => ({ sessionContext: {} }),
-    post: async (_, action) => ({
+    post: async (_, action, body) => ({
       result: {
         return_value: 0,
-        performanceIndicatorResultValues: action === 'mdcGetKeyPerformanceIndicators' ? values : []
+        performanceIndicatorResultValues: action === 'mdcGetKeyPerformanceIndicators' ? values : [],
+        stationMultiSettingsResultValues: ['PN-' + body.stationNumber, 'Control board', '4711', '1'],
+        conditionResultValues: ['Production']
       }
     })
   };
@@ -356,7 +357,10 @@ test('missing or malformed KPIs stay neutral while available metrics remain visi
   const { card } = await kpiCard(t, [null, '', 'bad', '  ', '98.75', null, '0', '1250']);
   assert.equal(card.headerState, 'idle');
   assert.deepEqual(card.rates.map(cell => cell.display + cell.unit), ['—', '98.75%']);
-  assert.deepEqual(card.counts.map(cell => cell.display), ['—', '0', '1,250']);
+  assert.deepEqual(card.counts.map(cell => [cell.label, cell.display]), [
+    ['First pass', '0'], ['Pass', '—'], ['Total', '1,250']
+  ]);
+  assert.equal(card.statusLabel, 'No data');
   const { card: short } = await kpiCard(t, [0, 0, 0, '45', '50', 1, 0]);
   assert.equal(short.headerState, 'idle');
   assert.equal(short.counts[2].display, '—');
@@ -369,6 +373,7 @@ test('a real zero FPY with production stays red and support receives unrounded v
   page.requestSupport(card);
   page.confirmSupport();
   assert.equal(requests.length, 1);
+  assert.equal(requests[0].product, 'PN-123 Control board (WO 4711)');
   const { fpy, yieldRate, passCount, firstPassCount, totalCount } = requests[0];
   assert.deepEqual([fpy, yieldRate, passCount, firstPassCount, totalCount], [0, 87.3456, 1190, 0, 1400]);
 });
@@ -467,4 +472,31 @@ test('Panel Info scans preserve both the submitted member and its panel referenc
   assert.equal(page.panelResult().serialNumber, 'MEMBER-2');
   assert.equal(page.panelResult().panelRef, 'PANEL-1');
   assert.equal(page.result(), null);
+});
+
+test('all plant groups retain station order, product identifiers and optional machine state', async t => {
+  for (const id of ['0480', '0530', '0002']) {
+    const plant = api.findPlant(id);
+    for (const group of plant.stationGroups) {
+      const { page } = await kpiCard(t, [0, 0, 0, 95, 98, 98, 95, 100], {
+        ...plant, stationGroups: [group]
+      });
+      const cards = page.cardViews();
+      assert.deepEqual(cards.map(card => card.station), group.stations);
+      for (const card of cards) {
+        assert.equal(card.product.partNumber, 'PN-' + card.station.number);
+        assert.equal(card.product.workOrderNumber, '4711');
+        assert.equal(card.conditionDisplay, card.station.conditionStationNumber ? 'Production' : '');
+        assert.equal(card.statusLabel, 'On target');
+      }
+    }
+  }
+});
+
+test('no production and zero FPY with production have distinct status labels', async t => {
+  const idle = await kpiCard(t, [0, 0, 0, 0, 0, 0, 0, 0]);
+  const low = await kpiCard(t, [0, 0, 0, 0, 0, 0, 0, 20]);
+  assert.equal(idle.card.statusLabel, 'No production');
+  assert.equal(low.card.statusLabel, 'Low FPY');
+  assert.equal(low.card.headerState, 'danger');
 });
