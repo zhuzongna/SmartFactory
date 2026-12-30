@@ -37,6 +37,13 @@
       </label>
       }
     </div>
+    @if (blockedReason() === null) {
+    <p class="board-window">
+      <span>{{ plantContext.plant().name }} local time ({{ plantContext.plant().timeZone }})</span>
+      <span aria-hidden="true">·</span>
+      <span>{{ windowLabel() }}</span>
+    </p>
+    }
   </header>
 
   @if (error()) {
@@ -122,12 +129,6 @@
     </article>
     }
   </section>
-
-  <p class="page-foot">
-    <span>{{ plantContext.plant().name }} local time ({{ plantContext.plant().timeZone }})</span>
-    <span aria-hidden="true">·</span>
-    <span>{{ windowLabel() }}</span>
-  </p>
   }
 
   <!-- Request support confirmation. Recipients come from the plant-specific

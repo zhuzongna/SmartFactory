@@ -16,6 +16,7 @@
 .page--board .page-header {
   position: sticky;
   top: 0;
+  box-shadow: 0 calc(-1 * var(--content-padding)) 0 var(--color-bg);
   z-index: 2;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -325,11 +326,13 @@
   .button:hover:not(:disabled) { background: var(--color-primary-subtle); }
 }
 
-.page-foot {
+.board-window {
+  grid-column: 1 / -1;
+  justify-content: flex-end;
   display: flex;
   flex-wrap: wrap;
   gap: 0.625rem;
-  margin: 0;
+  margin: -0.5rem 0 0;
   font-size: 0.8125rem;
   color: var(--board-muted);
 }
@@ -339,8 +342,9 @@
 }
 
 @container (max-width: 49rem) {
-  .page--board .page-header { position: static; grid-template-columns: minmax(0, 1fr); }
+  .page--board .page-header { position: static; box-shadow: none; grid-template-columns: minmax(0, 1fr); }
   .board-refresh { justify-content: space-between; }
+  .board-window { justify-content: flex-start; }
   .segmented, .timeframes { grid-column: 1; width: 100%; }
   .segmented .segment .segment__label { min-width: 0; padding: 0.25rem; font-size: 0.8125rem; }
 }
