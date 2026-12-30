@@ -67,6 +67,37 @@
   .info-card { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* Keep both scroll directions on the same element so columns stay aligned. */
+.table-wrap, .modal__table-wrap {
+  max-height: clamp(12rem, 55vh, 32rem);
+  overflow: auto;
+  scroll-padding-top: 2.5rem;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary-active);
+    outline-offset: 2px;
+  }
+
+  /* Separate borders stay attached to the sticky cells while scrolling. */
+  table {
+    border-collapse: separate;
+    border-spacing: 0;
+  }
+
+  th, td {
+    border-width: 0 1px 1px 0;
+    &:first-child { border-left-width: 1px; }
+  }
+
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    border-top-width: 1px;
+    box-shadow: 0 1px 0 var(--color-border-strong);
+  }
+}
+
 .table-card {
   padding: 1rem;
   margin-bottom: 1rem;
@@ -394,7 +425,6 @@
 
   &__table-wrap {
     margin-top: 1.25rem;
-    overflow-x: auto;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-sm);
   }

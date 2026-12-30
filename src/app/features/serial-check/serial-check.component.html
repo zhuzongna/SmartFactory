@@ -84,7 +84,7 @@
   @if (r.bookingRows.length) {
   <section class="card table-card">
     <h2 class="table-card__title">Booking History</h2>
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Booking History">
       <table>
         <thead>
           <tr>
@@ -142,7 +142,7 @@
   @if (failureSlipRows().length) {
   <section class="card table-card">
     <h2 class="table-card__title">Failure Data</h2>
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Failure Data">
       <table>
         <thead>
           <tr>
@@ -225,7 +225,7 @@
       </label>
     </div>
     @if (filteredMeasureRows().length) {
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Measurements">
       <table>
         <thead>
           <tr>
@@ -352,7 +352,7 @@
       <h2 class="table-card__title">Panel Info</h2>
       <span class="table-card__count">{{ p.rows.length }} PCBs</span>
     </div>
-    <div class="table-wrap">
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Panel Info">
       <table>
         <thead>
           <tr>
@@ -438,7 +438,7 @@
       }
 
       @if (detail.rows.length) {
-      <div class="modal__table-wrap">
+      <div class="modal__table-wrap" tabindex="0" role="region" aria-label="Next production step details">
         <table class="modal__table">
           <thead>
             <tr>
@@ -530,7 +530,7 @@
       } -->
 
       @if (history.rows.length) {
-      <div class="modal__table-wrap">
+      <div class="modal__table-wrap" tabindex="0" role="region" aria-label="Repair history">
         <table class="modal__table repair-history-table">
           <thead>
             <tr>
