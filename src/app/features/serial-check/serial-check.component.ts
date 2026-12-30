@@ -291,6 +291,19 @@ export class SerialCheckComponent implements OnInit {
   readonly stateFilter = signal<'both' | 'pass' | 'failed'>('both');
   readonly stationFilter = signal('');
 
+  readonly activeFilters = computed(() => ({
+    STATION_DESC: this.stationFilter() !== '',
+    MEASURE_NAME: this.measureFilter().trim() !== '',
+    MEASURE_FAIL_CODE: this.stateFilter() !== 'both'
+  }));
+  readonly hasMeasureFilters = computed(() => Object.values(this.activeFilters()).some(Boolean));
+
+  clearMeasureFilters(): void {
+    this.stationFilter.set('');
+    this.measureFilter.set('');
+    this.stateFilter.set('both');
+  }
+
   readonly availableStations = computed<string[]>(() => {
     const rows = this.result()?.measureRows ?? [];
     const stationIndex = SERIAL_MEASURE_KEYS.indexOf('STATION_DESC');
@@ -320,7 +333,7 @@ export class SerialCheckComponent implements OnInit {
     return HEADER_LABELS[key] ?? key;
   }
 
-  /** measureRows narrowed by the name-prefix AND state filters — the table renders THIS. */
+  /** Match all active station, name-prefix and state filters. */
   readonly filteredMeasureRows = computed<string[][]>(() => {
     const rows = this.result()?.measureRows ?? [];
     const needle = this.measureFilter().trim().toLowerCase();

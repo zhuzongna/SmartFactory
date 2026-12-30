@@ -125,23 +125,6 @@
     }
   }
 
-  /* Measurements only: the filter bar spans the full card width and every
-     field flexes to an equal share, so the three search boxes together
-     occupy exactly the length of the table below instead of huddling at
-     the right edge. Fields wrap to full-width rows on narrow screens. */
-  &__filter {
-    display: flex;
-    align-items: flex-end;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    margin-bottom: 0.75rem;
-
-    .field {
-      flex: 1 1 12rem;
-      min-width: 0;
-    }
-  }
-
   &__count {
     font-size: var(--font-size-caption);
     white-space: nowrap;
@@ -159,6 +142,41 @@
   td {
     text-align: center;
   }
+}
+
+.measurement-summary {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.filter-button {
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  margin-left: 0.25rem;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+
+  &:hover, &:focus-visible { background: var(--color-primary-soft); }
+  &--active, &:has(+ :popover-open) { background: var(--color-primary-active); color: white; }
+}
+
+.filter-menu {
+  position: fixed;
+  position-area: bottom span-right;
+  position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
+  margin: 0.25rem 0;
+  width: min(17rem, 90vw);
+  padding: 0.75rem;
+  text-align: left;
+  box-shadow: var(--shadow-overlay);
 }
 
 /* State chips (MEASURE_FAIL_CODE + BOOK_STATE): the dot carries the colour

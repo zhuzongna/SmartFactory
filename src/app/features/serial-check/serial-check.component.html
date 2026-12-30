@@ -186,52 +186,63 @@
 
   @if (r.measureRows.length) {
   <section class="card table-card">
-    <!-- Title row: heading left, live result count right — the same card
-         anatomy as Booking History / Failure Data. The count sits here (not
-         in the filter row) so the filter controls get the WHOLE width of the
-         table below. -->
     <div class="table-card__head">
       <h2 class="table-card__title">Measurements</h2>
-      @if (measureFilter().trim() || stationFilter().trim() || stateFilter() !== 'both') {
-      <span class="table-card__count">{{ filteredMeasureRows().length }} / {{ r.measureRows.length }} rows</span>
-      }
+      <div class="measurement-summary">
+        <span class="table-card__count" role="status">{{ filteredMeasureRows().length }} / {{ r.measureRows.length }} rows</span>
+        @if (hasMeasureFilters()) {
+        <button class="button button--compact" type="button" (click)="clearMeasureFilters()">Clear filters</button>
+        }
+      </div>
     </div>
-    <!-- Prefix filter on MEASURE_NAME + state filter on MEASURE_FAIL_CODE.
-         Both narrow the same table and combine (AND). The row spans the full
-         table width and every field flexes to an equal share (see
-         table-card__filter in the stylesheet). -->
-    <div class="table-card__filter">
-      <label class="field">
-        <span class="field__label">Filter by station</span>
-        <select class="field__control" [ngModel]="stationFilter()" (ngModelChange)="stationFilter.set($event)">
-          <option value="">All stations</option>
-          @for (station of availableStations(); track station) {
-          <option [value]="station">{{ station }}</option>
-          }
-        </select>
-      </label>
-
-      <label class="field">
-        <span class="field__label">Filter by MEASURE_NAME prefix</span>
-        <input class="field__control" type="text" placeholder="e.g. i_sc" [(ngModel)]="measureFilter" />
-      </label>
-      <label class="field">
-        <span class="field__label">Filter by State</span>
-        <select class="field__control" [ngModel]="stateFilter()" (ngModelChange)="onStateFilterChange($event)">
-          <option value="both">Both</option>
-          <option value="pass">Pass</option>
-          <option value="failed">Failed</option>
-        </select>
-      </label>
-    </div>
-    @if (filteredMeasureRows().length) {
     <div class="table-wrap" tabindex="0" role="region" aria-label="Measurements">
       <table>
         <thead>
           <tr>
             @for (key of measureKeys; track key) {
-            <!-- Display names (State / Station / Sequences / …) live in HEADER_LABELS. -->
-            <th>{{ tableHeaderLabel(key) }}</th>
+            <th scope="col">
+              {{ tableHeaderLabel(key) }}
+              @if (key === 'STATION_DESC' || key === 'MEASURE_NAME' || key === 'MEASURE_FAIL_CODE') {
+              <button type="button" class="filter-button" [class.filter-button--active]="activeFilters()[key]"
+                [attr.popovertarget]="key + '-filter'" [attr.aria-label]="'Filter by ' + tableHeaderLabel(key)"
+                [attr.title]="'Filter by ' + tableHeaderLabel(key)">
+                <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M1.5 2.5h13L9.5 8v4l-3 1.5V8z" fill="none" stroke="currentColor"
+                    stroke-width="1.5" stroke-linejoin="round" />
+                </svg>
+              </button>
+              <div #filterMenu class="filter-menu card" popover="auto" [id]="key + '-filter'">
+                <label class="field">
+                  @switch (key) {
+                  @case ('STATION_DESC') {
+                  <span class="field__label">Station</span>
+                  <select class="field__control" autofocus [ngModel]="stationFilter()"
+                    (ngModelChange)="stationFilter.set($event); filterMenu.hidePopover()">
+                    <option value="">All stations</option>
+                    @for (station of availableStations(); track station) {
+                    <option [value]="station">{{ station }}</option>
+                    }
+                  </select>
+                  }
+                  @case ('MEASURE_NAME') {
+                  <span class="field__label">Measurement name prefix</span>
+                  <input class="field__control" type="text" autofocus placeholder="e.g. i_sc"
+                    [(ngModel)]="measureFilter" (keydown.enter)="filterMenu.hidePopover()" />
+                  }
+                  @case ('MEASURE_FAIL_CODE') {
+                  <span class="field__label">State</span>
+                  <select class="field__control" autofocus [ngModel]="stateFilter()"
+                    (ngModelChange)="onStateFilterChange($event); filterMenu.hidePopover()">
+                    <option value="both">Both</option>
+                    <option value="pass">Pass</option>
+                    <option value="failed">Failed</option>
+                  </select>
+                  }
+                  }
+                </label>
+              </div>
+              }
+            </th>
             }
           </tr>
         </thead>
@@ -251,27 +262,14 @@
             </td>
             }
           </tr>
+          } @empty {
+          <tr>
+            <td class="table-card__empty" [attr.colspan]="measureKeys.length">No matching measurements</td>
+          </tr>
           }
         </tbody>
       </table>
     </div>
-    } @else {
-    <p class="table-card__empty">
-      @if (measureFilter().trim() && stateFilter() !== 'both') {
-      No rows with State "{{ stateFilter() === 'pass' ? 'Pass' : 'Failed' }}" have measure names starting with
-      "{{ measureFilter().trim() }}".
-      } @else if (measureFilter().trim()) {
-      No measure names start with "{{ measureFilter().trim() }}".
-      } @else if (stationFilter().trim() && stateFilter() !== 'both') {
-      No rows with State "{{ stateFilter() === 'pass' ? 'Pass' : 'Failed' }}" at stations matching
-      "{{ stationFilter().trim() }}".
-      } @else if (stationFilter().trim()) {
-      No stations match "{{ stationFilter().trim() }}".
-      } @else {
-      No rows with State "{{ stateFilter() === 'pass' ? 'Pass' : 'Failed' }}".
-      }
-    </p>
-    }
   </section>
   }
   }

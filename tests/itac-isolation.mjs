@@ -14,7 +14,7 @@ await build({
       export { SerialApiService } from './src/app/core/services/serial-api.service';
       export { ToastService } from './src/app/core/ui/toast.service';
       export { ActivatedRoute, Router } from '@angular/router';
-      export { SERIAL_BOOKING_REQUEST_KEYS } from './src/app/core/models/itac.models';
+      export { SERIAL_BOOKING_REQUEST_KEYS, SERIAL_MEASURE_KEYS } from './src/app/core/models/itac.models';
       export { resolveKpiWindow } from './src/app/core/utils/shift-time';
       export { KpiDashboardComponent } from './src/app/features/kpi-dashboard/kpi-dashboard.component';
       export { KpiApiService } from './src/app/core/services/kpi-api.service';
@@ -499,4 +499,33 @@ test('no production and zero FPY with production have distinct status labels', a
   assert.equal(idle.card.statusLabel, 'No production');
   assert.equal(low.card.statusLabel, 'Low FPY');
   assert.equal(low.card.headerState, 'danger');
+});
+
+test('measurement filters combine by column and can be cleared after zero matches', async t => {
+  const rows = [
+    ['AOI 1', 'i_sch5V', '1'],
+    ['AOI 1', 'i_sc12V', '0'],
+    ['AOI 2', 'i_sch5V', '1'],
+    ['AOI 1', 'u_cbusH_0', '1']
+  ].map(([station, name, state]) => {
+    const values = { STATION_DESC: station, MEASURE_NAME: name, MEASURE_FAIL_CODE: state };
+    return api.SERIAL_MEASURE_KEYS.map(key => values[key] ?? '');
+  });
+  const { page } = serialPage(t, {
+    getSerialHistory: async serial => ({ ...serialHistory(serial), measureRows: rows })
+  });
+  page.serialNumber.set('A');
+  await page.search();
+  assert.equal(page.hasMeasureFilters(), false);
+  page.stationFilter.set('AOI 1');
+  page.measureFilter.set(' I_SC ');
+  page.onStateFilterChange('failed');
+  assert.deepEqual(page.filteredMeasureRows(), [rows[0]]);
+  assert.ok(Object.values(page.activeFilters()).every(Boolean));
+  page.measureFilter.set('missing');
+  assert.equal(page.measureDisplayRows().length, 0);
+  assert.deepEqual(page.availableStations(), ['AOI 1', 'AOI 2']);
+  page.clearMeasureFilters();
+  assert.equal(page.hasMeasureFilters(), false);
+  assert.deepEqual(page.filteredMeasureRows(), rows);
 });
