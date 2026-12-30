@@ -186,8 +186,27 @@
 
   @if (r.measureRows.length) {
   <section class="card table-card">
-    <div class="table-card__head">
+    <div class="table-card__head measurement-head">
       <h2 class="table-card__title">Measurements</h2>
+      @if (hasMeasureFilters()) {
+      <div class="filter-tags" role="group" aria-label="Active measurement filters">
+        @if (stationFilter(); as station) {
+        <button class="button button--compact" type="button" [attr.aria-label]="'Remove station filter: ' + station" (click)="stationFilter.set('')">
+          {{ station }} <span aria-hidden="true">×</span>
+        </button>
+        }
+        @if (measureFilter().trim(); as prefix) {
+        <button class="button button--compact" type="button" [attr.aria-label]="'Remove measurement name prefix: ' + prefix" (click)="measureFilter.set('')">
+          {{ prefix }}… <span aria-hidden="true">×</span>
+        </button>
+        }
+        @if (activeFilters().MEASURE_FAIL_CODE) {
+        <button class="button button--compact" type="button" aria-label="Remove state filter" (click)="stateFilter.set('both')">
+          {{ stateFilter() === 'pass' ? 'Pass' : 'Failed' }} <span aria-hidden="true">×</span>
+        </button>
+        }
+      </div>
+      }
       <div class="measurement-summary">
         <span class="table-card__count" role="status">{{ filteredMeasureRows().length }} / {{ r.measureRows.length }} rows</span>
         @if (hasMeasureFilters()) {
@@ -264,7 +283,7 @@
           </tr>
           } @empty {
           <tr>
-            <td class="table-card__empty" [attr.colspan]="measureKeys.length">No matching measurements</td>
+            <td class="table-card__empty" [attr.colspan]="measureKeys.length"><span>No matching measurements</span></td>
           </tr>
           }
         </tbody>
