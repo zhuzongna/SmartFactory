@@ -229,6 +229,7 @@ export class SerialCheckComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private historyRequestId = 0;
+  private lastSubmittedSerial = '';
 
   /** True on /serial/panel — see the class comment for why this is fixed. */
   readonly isPanelPage = this.route.snapshot.routeConfig?.path === 'serial/panel';
@@ -706,6 +707,12 @@ export class SerialCheckComponent implements OnInit {
     if (!serialNumber) {
       this.error.set('Please enter a Product Key / Serial Number.');
       return;
+    }
+
+    // The result is cleared during loading, so compare against the last submission.
+    if (serialNumber !== this.lastSubmittedSerial) {
+      this.clearMeasureFilters();
+      this.lastSubmittedSerial = serialNumber;
     }
 
     // Only the latest submitted scan may update the history, even for A → B → A.

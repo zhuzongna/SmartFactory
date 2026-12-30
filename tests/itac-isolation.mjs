@@ -529,3 +529,35 @@ test('measurement filters combine by column and can be cleared after zero matche
   assert.equal(page.hasMeasureFilters(), false);
   assert.deepEqual(page.filteredMeasureRows(), rows);
 });
+
+test('measurement filters follow the submitted serial, ignoring surrounding whitespace', async t => {
+  const { page } = serialPage(t, {
+    getSerialHistory: async serial => ({
+      ...serialHistory(serial),
+      measureRows: [['1', '7', serial === 'A' ? 'AOI 1' : 'AOI 2', 'i_sc5', '24', '24', '25', '1']]
+    })
+  });
+  page.serialNumber.set('A');
+  await page.search();
+  page.stationFilter.set('AOI 1');
+  page.measureFilter.set('i_sc');
+  page.onStateFilterChange('failed');
+
+  page.serialNumber.set('B');
+  assert.equal(page.hasMeasureFilters(), true);
+  page.serialNumber.set('   ');
+  await page.search();
+  assert.equal(page.hasMeasureFilters(), true);
+
+  page.serialNumber.set(' A ');
+  await page.search();
+  assert.ok(Object.values(page.activeFilters()).every(Boolean));
+  assert.equal(page.filteredMeasureRows().length, 1);
+
+  page.serialNumber.set('B');
+  const lookup = page.search();
+  assert.equal(page.hasMeasureFilters(), false);
+  await lookup;
+  assert.equal(page.filteredMeasureRows().length, 1);
+  assert.equal(page.filteredMeasureRows()[0][2], 'AOI 2');
+});
